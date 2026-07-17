@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+/**
+ * EDUCATIONAL walkthrough — one full compressed-lane push, verified end to end.
+ *
+ * The slot word (32 bytes) packs FOUR positions at once and the slot is always
+ * overwritten WHOLE, so unused positions are encoded as 'empty' (the 0xFF/0xFF
+ * sentinel — they read back as never-pushed). The word carries its own timestamp;
+ * strict per-slot monotonicity is the only replay protection: a word with an older
+ * timestamp is SILENTLY ignored, which is why this script reads everything back.
+ *
+ * Run: npx tsx scripts/03-push-once.ts
+ */
+import type { Address, Hex } from 'viem';
+import { packSlotWord, type Lane } from '../src/compressed/slot.js';
+import { quantizeU64x32 } from '../src/compressed/u64x32.js';
+import { decodeSpreadIndex, encodeSpreadBps } from '../src/compressed/codebook.js';
+import { feedIdOf } from '../src/compressed/feed-id.js';
+import { pushSlots, readOracleData } from '../src/compressed/oracle.js';
+import { envInt, envOr, requireEnv } from '../src/common/env.js';
+import { makeClients } from '../src/common/clients.js';
+
+const oracle = requireEnv('COMPRESSED_ORACLE_ADDRESS') as Address;
+const slotIndex = envInt('SLOT_INDEX', 0);
+const clients = await makeClients({
+  rpcUrl: requireEnv('RPC_URL'),
+  privateKey: requireEnv('PUSHER_PRIVATE_KEY') as Hex,
+});
+// Whose namespace do the words land in? The creator's, if this key was delegated
+// via allowPushers (script 02); otherwise the pusher's own address.
+const creator = envOr('CREATOR_ADDRESS', clients.account!.address) as Address;
+
+// ── 1. the prices this MM wants to publish (1e8-scaled integers + spreads in bps) ──
+const lanes: [Lane, Lane, Lane, Lane] = [
+  { price: 6543212345678n, spread0Bps: 10, spread1Bps: 25 }, // position 0, e.g. BTC/USD ~65432.12
+  { price: 350012345678n, spread0Bps: 15, spread1Bps: 30 }, //  position 1, e.g. ETH/USD ~3500.12
+  'empty', //                                                    position 2 unused
+  'empty', //                                                    position 3 unused
+];
+const timestampMs = BigInt(Date.now());
+
+// ── 2. encode: U64x32 quantizes the price (round-down), the codebook rounds spreads UP ──
+const word = packSlotWord(lanes, timestampMs, slotIndex);
+console.log(`slot word: ${word}`);
+
+// ── 3. push: raw calldata straight to the oracle address (its fallback() is the entry point) ──
+const receipt = await pushSlots(clients, oracle, [word]);
+console.log(`pushed in tx ${receipt.transactionHash} (gas ${receipt.gasUsed})`);
+
+// ── 4. read back and verify EXACTLY what a consumer will see ──
+let failed = false;
+for (let pos = 0; pos < 4; pos++) {
+  const lane = lanes[pos];
+  const feedId = feedIdOf(creator, clients.chainId, slotIndex, pos);
+  const data = await readOracleData(clients.publicClient, oracle, feedId);
+  if (lane === 'empty') {
+    // empty sentinel reads as never-pushed: price 0 / spreads 10000 / timestamp 0
+    if (data.price !== 0n || data.timestampMs !== 0n || data.spread0 !== 10_000) {
+      console.error(`position ${pos}: expected empty-sentinel readback, got`, data);
+      failed = true;
+    }
+    continue;
+  }
+  const wantPrice = quantizeU64x32(lane.price);
+  const wantS0 = decodeSpreadIndex(encodeSpreadBps(lane.spread0Bps));
+  const wantS1 = decodeSpreadIndex(encodeSpreadBps(lane.spread1Bps));
+  const ok =
+    data.price === wantPrice &&
+    data.spread0 === wantS0 &&
+    data.spread1 === wantS1 &&
+    data.timestampMs === timestampMs;
+  if (!ok) {
+    console.error(`position ${pos}: readback mismatch`, {
+      want: { wantPrice, wantS0, wantS1, timestampMs },
+      got: data,
+    });
+    failed = true;
+  } else {
+    console.log(
+      `position ${pos} verified: price ${data.price} (quantization error ${lane.price - wantPrice}), ` +
+        `spreads ${data.spread0}/${data.spread1} bps, ts ${data.timestampMs}`,
+    );
+  }
+}
+process.exit(failed ? 1 : 0);
