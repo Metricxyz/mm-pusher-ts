@@ -7,7 +7,7 @@ A self-contained, copyable TypeScript skeleton for the two push paths of this re
 - **Pyth lane** (`PythOracle`) — you are a _relayer_: forward Pyth-Lazer-signed updates
   verbatim; the Lazer signature is the only trust anchor.
 
-Only runtime dependency: [viem](https://viem.sh). Node >= 22. Format references:
+Only runtime dependency: [ethers](https://docs.ethers.org). Node >= 22. Format references:
 [`docs/oracle-packet-structure.md`](../../docs/oracle-packet-structure.md),
 [`docs/u64x32.md`](../../docs/u64x32.md), [`docs/codebook.md`](../../docs/codebook.md),
 [`docs/slot-structure.md`](../../docs/slot-structure.md). Production addresses:

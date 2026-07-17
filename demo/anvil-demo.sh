@@ -9,7 +9,7 @@
 # (both oracle lanes, all scripts, the ethers v6 client plumbing) works
 # against a REAL chain, not just against unit-level pinned vectors. `npm run
 # demo` is this file; a green run is the acceptance bar for any change here,
-# including the viem -> ethers migration.
+# completed ethers v6 client integration.
 #
 # What happens: starts a throwaway anvil node on ANVIL_PORT (default 8570),
 # deploys both oracles via DeployDemo.s.sol, exports the deployed addresses,
