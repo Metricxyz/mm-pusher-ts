@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: MIT
+/**
+ * Pins the raw calldata layout `src/pyth/oracle.ts`'s `buildPushCalldata`
+ * produces: `[feedsLength:2][feedIds:4 each][signed update bytes]`, exactly
+ * what `PythOracle`'s fallback() expects (there is no function selector for
+ * this push path, same as the compressed lane). Also pins `pythFeedIdToBytes32`
+ * (left-padded uint256 encoding of a uint32 Lazer feed id) and the
+ * empty-feed-list rejection. `buildPushCalldata`/`pythFeedIdToBytes32` are
+ * pure `toBeHex`/`concat` composition — unaffected in shape by the ethers
+ * v6 client-library migration.
+ */
 import { describe, expect, it } from 'vitest';
 import { buildPushCalldata, pythFeedIdToBytes32 } from '../src/pyth/oracle.js';
 

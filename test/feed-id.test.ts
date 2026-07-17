@@ -1,4 +1,15 @@
 // SPDX-License-Identifier: MIT
+/**
+ * Pins `src/compressed/feed-id.ts`'s bit layout — a hand-computed feedId
+ * literal (creator | chainid 8453 | slot 7 | position 2) that anyone can
+ * re-derive by hand from the doc comment in feed-id.ts, plus round-trip and
+ * out-of-range-rejection checks. WHY a hand-computed literal instead of just
+ * round-tripping: round-tripping alone cannot catch a consistent
+ * shift/order bug (encode and decode could agree with each other while both
+ * disagreeing with the contract's actual on-chain layout); the literal pins
+ * the WIRE layout itself. No client-library dependency — unaffected by the
+ * ethers v6 migration.
+ */
 import { describe, expect, it } from 'vitest';
 import { feedIdOf, parseFeedId } from '../src/compressed/feed-id.js';
 

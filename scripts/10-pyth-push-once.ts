@@ -11,10 +11,27 @@
  *   file  — LAZER_UPDATE_FILE points at a hex envelope (the offline demo path)
  *   https — LAZER_HTTP_URL + LAZER_ACCESS_TOKEN fetch the latest signed update from Lazer
  *
+ * What happens: obtains a signed envelope (from a file, or a one-shot HTTPS
+ * fetch to the Lazer service); recovers the feed-id list from the payload
+ * itself (never from env — the calldata's id order must match the payload's
+ * own order exactly); checks the oracle's wei balance can cover the 1-wei
+ * verification fee before relaying; relays via `relayUpdate`; then, for
+ * every feed in the payload, reads it back through the gated `price()` call
+ * and cross-checks the normalized mid/spread/refTime against a local
+ * reimplementation of the contract's own normalization math.
+ *
+ * Env: PYTH_ORACLE_ADDRESS, RPC_URL, PUSHER_PRIVATE_KEY, and either
+ * LAZER_UPDATE_FILE (file mode) or LAZER_HTTP_URL + LAZER_ACCESS_TOKEN +
+ * [LAZER_FEED_IDS] (https mode)
  * Run: npx tsx scripts/10-pyth-push-once.ts
+ *
+ * Place in the package: pyth lane, step 0 — the one-shot counterpart to
+ * script 11's WS loop; both share `relayUpdate` from `src/pyth/oracle.ts` as
+ * their relay core. `demo/anvil-demo.sh` runs this in file mode against a
+ * demo-signed envelope from `demo/build-demo-update.ts`.
  */
 import { readFileSync } from 'node:fs';
-import type { Address, Hex } from 'viem';
+import type { Address, Hex } from '../src/common/types.js';
 import { parseEnvelope, parsePayload } from '../src/pyth/lazer.js';
 import { getOracleBalance, readPythPrice, relayUpdate } from '../src/pyth/oracle.js';
 import { envOr, requireEnv } from '../src/common/env.js';
@@ -59,7 +76,7 @@ const feedIds = parsed.feeds.map((f) => f.feedId);
 console.log(`relaying feeds [${feedIds}] (payload ts ${parsed.timestampUs}us)`);
 
 // ── 3. fee balance sanity, then relay ──
-const balance = await getOracleBalance(clients.publicClient, oracle);
+const balance = await getOracleBalance(clients.provider, oracle);
 if (balance < 1n) {
   console.error(
     `ORACLE BALANCE EMPTY (${balance} wei): the 1-wei verification fee cannot be paid. Top up with a plain transfer.`,
@@ -67,12 +84,12 @@ if (balance < 1n) {
   process.exit(1);
 }
 const receipt = await relayUpdate(clients, oracle, feedIds, signedUpdate);
-console.log(`relayed in tx ${receipt.transactionHash} (gas ${receipt.gasUsed})`);
+console.log(`relayed in tx ${receipt.hash} (gas ${receipt.gasUsed})`);
 
 // ── 4. verify through the gated read path (price normalized to 8 decimals) ──
 let failed = false;
 for (const feed of parsed.feeds) {
-  const got = await readPythPrice(clients.publicClient, oracle, feed.feedId);
+  const got = await readPythPrice(clients.provider, oracle, feed.feedId);
   if (!got) {
     console.error(`feed ${feed.feedId}: still FeedNotFound after the push`);
     failed = true;

@@ -8,8 +8,29 @@
  * every time, using 'empty' for unused positions. An 'empty' lane packs s0=s1=0xFF —
  * the contract's sentinel: getOracleData() reports such a lane as never-pushed
  * (price 0, spreads 10000, timestamp 0).
+ *
+ * Purpose: this is the ONE encoder that produces the raw calldata word the
+ * compressed oracle's `fallback()` accepts — there is no Solidity function
+ * selector for pushing, so getting this byte layout exactly right IS the
+ * integration contract with `CompressedOracleV1`.
+ *
+ * What happens inside: `packSlotWord` composes the 256-bit word with plain
+ * bigint shifts/ORs (calling out to `u64x32.ts` for the per-lane price and
+ * `codebook.ts` for the per-lane spread bytes), left-to-right lane0..lane3
+ * then timestamp then slotId, matching the contract's storage layout bit for
+ * bit; `unpackSlotWord` is its exact inverse, used by tests and by anything
+ * that wants to inspect a word before pushing it.
+ *
+ * Inputs/outputs/env: `packSlotWord(lanes, timestampMs, slotId): Hex`,
+ * `unpackSlotWord(word: Hex): { lanes, timestampMs, slotId }`. Both validate
+ * their numeric ranges and throw `RangeError` on overflow. No env vars, no
+ * network I/O — pure encoding.
+ *
+ * Place in the package: consumed by every compressed-lane script (03, 04, 06,
+ * `demo/assert-stale-ignored.ts`) to build the words `pushSlots`/
+ * `updateBySignature` in `oracle.ts` send on-chain.
  */
-import type { Hex } from 'viem';
+import type { Hex } from '../common/types.js';
 import { decodeU64x32, encodeU64x32 } from './u64x32.js';
 import { decodeSpreadIndex, EMPTY_SENTINEL_INDEX, encodeSpreadBps } from './codebook.js';
 

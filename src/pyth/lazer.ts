@@ -4,22 +4,47 @@
  * strict 4-property schema Price(0) / Exponent(4) / Confidence(5) / FeedUpdateTimestamp(12).
  * build+sign exist for the OFFLINE DEMO ONLY — in production the signed envelope comes
  * from the Pyth Lazer service verbatim and is never constructed locally.
+ *
+ * Purpose: encode/decode the exact byte layout `PythLazer.verifyUpdate` (and,
+ * inside it, `LazerConsumer`) expects, so the offline demo can manufacture a
+ * self-signed envelope that is byte-for-byte indistinguishable from a real
+ * one, and so `scripts/10-pyth-push-once.ts` can pull the feed-id list back
+ * out of a real envelope before relaying it.
+ *
+ * What happens inside: `buildFeed`/`buildPayload` concatenate fixed-width
+ * big-endian hex chunks with `toBeHex`/`concat` (no ABI encoding — this is
+ * Lazer's own compact binary format, not Solidity calldata); `signEnvelope`
+ * hashes the payload with `keccak256` and signs that hash RAW — no EIP-191
+ * prefix — via `SigningKey.sign`, matching what `PythLazer.verifyUpdate`
+ * recovers against; `parseEnvelope`/`parsePayload` are the exact inverse,
+ * the latter walking the payload with a `DataView` since it is a
+ * heterogeneous property list, not a fixed struct.
+ *
+ * ethers-specific note: `SigningKey.sign()` is synchronous and returns a
+ * `Signature` with `.r`/`.s`/`.yParity` directly (no async signing helper
+ * needed); `signEnvelope` stays `async`/`Promise`-typed only to keep its
+ * call signature stable for existing callers.
+ *
+ * Inputs/outputs/env: `buildFeed(LazerFeed): Hex`, `buildPayload(tsUs,
+ * channel, feeds): Hex`, `signEnvelope(payload, privateKey): Promise<Hex>`,
+ * `parseEnvelope(update): {payload,r,s,yParity}`, `parsePayload(payload):
+ * {timestampUs,channel,feeds}`. No env vars are read here — callers
+ * (`demo/build-demo-update.ts`, `scripts/10-pyth-push-once.ts`) supply file
+ * paths / feed ids from their own env reads.
+ *
+ * Place in the package: `DEMO_SIGNER_PRIVATE_KEY` here matches the trusted
+ * signer `demo/DeployDemo.s.sol` registers on the local `PythLazer` proxy —
+ * changing one without the other breaks `npm run demo`. Consumed by
+ * `demo/build-demo-update.ts` (build+sign) and `src/pyth/oracle.ts` /
+ * `scripts/10-11-*.ts` (parse, to recover the feed-id list from a payload).
  */
-import {
-  concatHex,
-  keccak256,
-  numberToHex,
-  sliceHex,
-  stringToBytes,
-  toBytes,
-  type Hex,
-} from 'viem';
-import { sign } from 'viem/accounts';
+import { concat, getBytes, keccak256, dataSlice, toBeHex, toUtf8Bytes, SigningKey } from 'ethers';
+import type { Hex } from '../common/types.js';
 
 export const LAZER_MAGIC = 0x93c7d375;
 export const EVM_ENVELOPE_MAGIC = 706910618; // 0x2a22999a
 /** Same derivation as test/utils/LazerTestPayload.sol: keccak256("lazer-test-signer"). */
-export const DEMO_SIGNER_PRIVATE_KEY: Hex = keccak256(stringToBytes('lazer-test-signer'));
+export const DEMO_SIGNER_PRIVATE_KEY: Hex = keccak256(toUtf8Bytes('lazer-test-signer')) as Hex;
 
 export interface LazerFeed {
   feedId: number;
@@ -29,63 +54,62 @@ export interface LazerFeed {
   timestampUs: bigint; // uint64 microseconds
 }
 
-const int64 = (v: bigint): Hex => numberToHex(BigInt.asUintN(64, v), { size: 8 });
-const int16 = (v: number): Hex => numberToHex(Number(BigInt.asUintN(16, BigInt(v))), { size: 2 });
+const int64 = (v: bigint): Hex => toBeHex(BigInt.asUintN(64, v), 8) as Hex;
+const int16 = (v: number): Hex => toBeHex(BigInt.asUintN(16, BigInt(v)), 2) as Hex;
 
 export function buildFeed(f: LazerFeed): Hex {
-  return concatHex([
-    numberToHex(f.feedId, { size: 4 }),
-    numberToHex(4, { size: 1 }), // numProps
-    numberToHex(0, { size: 1 }),
+  return concat([
+    toBeHex(f.feedId, 4),
+    toBeHex(4, 1), // numProps
+    toBeHex(0, 1),
     int64(f.price),
-    numberToHex(4, { size: 1 }),
+    toBeHex(4, 1),
     int16(f.exponent),
-    numberToHex(5, { size: 1 }),
-    numberToHex(f.confidence, { size: 8 }),
-    numberToHex(12, { size: 1 }),
-    numberToHex(1, { size: 1 }), // exists flag
-    numberToHex(f.timestampUs, { size: 8 }),
-  ]);
+    toBeHex(5, 1),
+    toBeHex(f.confidence, 8),
+    toBeHex(12, 1),
+    toBeHex(1, 1), // exists flag
+    toBeHex(f.timestampUs, 8),
+  ]) as Hex;
 }
 
 export function buildPayload(headerTimestampUs: bigint, channel: number, feeds: LazerFeed[]): Hex {
   if (feeds.length === 0 || feeds.length > 255) throw new RangeError('lazer: 1..255 feeds');
-  return concatHex([
-    numberToHex(LAZER_MAGIC, { size: 4 }),
-    numberToHex(headerTimestampUs, { size: 8 }),
-    numberToHex(channel, { size: 1 }),
-    numberToHex(feeds.length, { size: 1 }),
+  return concat([
+    toBeHex(LAZER_MAGIC, 4),
+    toBeHex(headerTimestampUs, 8),
+    toBeHex(channel, 1),
+    toBeHex(feeds.length, 1),
     ...feeds.map(buildFeed),
-  ]);
+  ]) as Hex;
 }
 
 /** DEMO ONLY: signs keccak256(payload) RAW (no EIP-191 prefix), like PythLazer.verifyUpdate expects. */
 export async function signEnvelope(payload: Hex, privateKey: Hex): Promise<Hex> {
-  const sig = await sign({ hash: keccak256(payload), privateKey });
-  if (sig.yParity === undefined) throw new Error('lazer: sign() did not return yParity');
+  const sig = new SigningKey(privateKey).sign(keccak256(payload));
   const payloadLen = (payload.length - 2) / 2;
-  return concatHex([
-    numberToHex(EVM_ENVELOPE_MAGIC, { size: 4 }),
+  return concat([
+    toBeHex(EVM_ENVELOPE_MAGIC, 4),
     sig.r,
     sig.s,
-    numberToHex(sig.yParity, { size: 1 }), // envelope stores v - 27 == yParity
-    numberToHex(payloadLen, { size: 2 }),
+    toBeHex(sig.yParity, 1), // envelope stores v - 27 == yParity
+    toBeHex(payloadLen, 2),
     payload,
-  ]);
+  ]) as Hex;
 }
 
 export function parseEnvelope(update: Hex): { payload: Hex; r: Hex; s: Hex; yParity: number } {
-  const bytes = toBytes(update);
+  const bytes = getBytes(update);
   if (bytes.length < 71) throw new RangeError('lazer: envelope too short');
-  const magic = Number(BigInt(sliceHex(update, 0, 4)));
+  const magic = Number(BigInt(dataSlice(update, 0, 4)));
   if (magic !== EVM_ENVELOPE_MAGIC) throw new RangeError('lazer: bad envelope magic');
-  const payloadLen = Number(BigInt(sliceHex(update, 69, 71)));
+  const payloadLen = Number(BigInt(dataSlice(update, 69, 71)));
   if (bytes.length < 71 + payloadLen) throw new RangeError('lazer: envelope truncated');
   return {
-    r: sliceHex(update, 4, 36),
-    s: sliceHex(update, 36, 68),
+    r: dataSlice(update, 4, 36) as Hex,
+    s: dataSlice(update, 36, 68) as Hex,
     yParity: bytes[68],
-    payload: sliceHex(update, 71, 71 + payloadLen),
+    payload: dataSlice(update, 71, 71 + payloadLen) as Hex,
   };
 }
 
@@ -94,7 +118,7 @@ export function parsePayload(payload: Hex): {
   channel: number;
   feeds: LazerFeed[];
 } {
-  const bytes = toBytes(payload);
+  const bytes = getBytes(payload);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0) !== LAZER_MAGIC) throw new RangeError('lazer: bad payload magic');
   const timestampUs = view.getBigUint64(4);

@@ -1,6 +1,37 @@
 // SPDX-License-Identifier: MIT
-/** Maps known custom-error selectors of the oracles to actionable diagnostics. */
-import { keccak256, stringToBytes } from 'viem';
+/**
+ * Maps known custom-error selectors of the oracles to actionable diagnostics.
+ *
+ * Purpose: turn an opaque revert (`0x1234abcd`) surfaced by a failed push or
+ * simulate call into a human-readable hint, so operators of the pusher loops
+ * (`scripts/04-run-pusher.ts`, `scripts/11-pyth-run-pusher.ts`) get something
+ * actionable in their logs instead of a raw ethers error dump.
+ *
+ * What happens inside: builds a `selector -> hint` table once at module load
+ * by keccak256-hashing each known Solidity custom-error signature (same
+ * derivation the EVM itself uses for the selector, `keccak256(sig)[:4]`).
+ * `describeRevert` then walks the error object handed to it looking for a
+ * hex revert-data string it can match against that table.
+ *
+ * ethers v6's error shapes need their own walk (different from the previous
+ * client library's): a `CallExceptionError` normally carries the revert data
+ * directly on `.data`, but some paths (raw JSON-RPC failures ethers could
+ * not fully decode into a `CallExceptionError`, e.g. during gas estimation)
+ * instead nest it under `.info.error.data`. Some wrapped errors expose the
+ * underlying cause via `.cause`, others via `.error` — this walk checks both
+ * chain links at each step so it does not matter which ethers happened to
+ * use for a given failure mode.
+ *
+ * Inputs/outputs/env: `describeRevert(err: unknown): string` — no env, pure
+ * function of the caught error. Falls back to `err.message` (or `String(err)`
+ * for non-Error throws) when no known selector is found anywhere in the
+ * chain.
+ *
+ * Place in the package: consumed by both production-skeleton loops
+ * (`scripts/04-run-pusher.ts`, `scripts/11-pyth-run-pusher.ts`) to annotate
+ * retry-loop failure logs.
+ */
+import { keccak256, toUtf8Bytes } from 'ethers';
 
 const KNOWN: Record<string, string> = {};
 for (const [sig, hint] of [
@@ -18,12 +49,19 @@ for (const [sig, hint] of [
   ['NoSelfRemapping()', 'a key cannot delegate to itself'],
   ['InvalidGuard(address)', 'sender is not the guard authority for this feed'],
 ] as const) {
-  KNOWN[keccak256(stringToBytes(sig)).slice(0, 10)] = `${sig} — ${hint}`;
+  KNOWN[keccak256(toUtf8Bytes(sig)).slice(0, 10)] = `${sig} — ${hint}`;
+}
+
+interface ErrLike {
+  data?: unknown;
+  info?: { error?: { data?: unknown } };
+  cause?: unknown;
+  error?: unknown;
 }
 
 export function describeRevert(err: unknown): string {
-  for (let e = err as { data?: unknown; cause?: unknown } | null; e; e = e.cause as typeof e) {
-    const candidates = [e.data, (e.data as { data?: unknown } | undefined)?.data];
+  for (let e = err as ErrLike | null; e; e = (e.cause ?? e.error) as ErrLike | null) {
+    const candidates = [e.data, e.info?.error?.data];
     for (const c of candidates) {
       if (typeof c === 'string' && c.startsWith('0x') && c.length >= 10) {
         const known = KNOWN[c.slice(0, 10)];

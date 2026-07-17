@@ -1,4 +1,13 @@
 // SPDX-License-Identifier: MIT
+/**
+ * Pins `src/compressed/u64x32.ts`'s pseudo-float codec at its boundaries
+ * (zero, max mantissa, max representable value) and its lossy rounding
+ * behavior (encode always rounds DOWN, discarding bits beyond the 27-bit
+ * mantissa — pinned with a realistic 1e8-scaled price so the quantization
+ * error is visible and checked, not just asserted "some rounding happened").
+ * No client-library dependency — pure bigint math, unaffected by the
+ * ethers v6 migration.
+ */
 import { describe, expect, it } from 'vitest';
 import {
   decodeU64x32,

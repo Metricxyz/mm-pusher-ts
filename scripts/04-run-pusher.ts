@@ -10,9 +10,23 @@
  * CADENCE IS YOUR BUSINESS LOGIC: this skeleton pushes every PUSH_INTERVAL_MS.
  * Replace the fixed interval with your own deviation/cadence policy.
  *
+ * What happens: on every tick, pulls the full 4-lane state from `PriceSource`,
+ * computes a strictly-increasing `timestampMs` (never reusing or rewinding
+ * the last one), packs+pushes it, and — optionally (`VERIFY_READBACK=1`) —
+ * reads position 0 back to catch a silently-ignored stale push. On failure,
+ * backs off exponentially (capped at 30s) and logs `describeRevert(err)`
+ * for a human-readable diagnosis; after 5 consecutive failures it hits the
+ * alert hook point (wire your own paging here).
+ *
+ * Env: RPC_URL, COMPRESSED_ORACLE_ADDRESS, PUSHER_PRIVATE_KEY, SLOT_INDEX,
+ * [CREATOR_ADDRESS, PUSH_INTERVAL_MS, MAX_ITERATIONS, VERIFY_READBACK]
  * Run: npx tsx scripts/04-run-pusher.ts
+ *
+ * Place in the package: compressed lane, the production-shaped counterpart
+ * to script 03's one-shot walkthrough; `demo/anvil-demo.sh` runs it bounded
+ * (`MAX_ITERATIONS=2`) as part of the offline demo.
  */
-import type { Address, Hex } from 'viem';
+import type { Address, Hex } from '../src/common/types.js';
 import { packSlotWord, type Lane } from '../src/compressed/slot.js';
 import { feedIdOf } from '../src/compressed/feed-id.js';
 import { pushSlots, readOracleData } from '../src/compressed/oracle.js';
@@ -51,7 +65,7 @@ const clients = await makeClients({
   rpcUrl: requireEnv('RPC_URL'),
   privateKey: requireEnv('PUSHER_PRIVATE_KEY') as Hex,
 });
-const creator = envOr('CREATOR_ADDRESS', clients.account!.address) as Address;
+const creator = envOr('CREATOR_ADDRESS', clients.wallet!.address) as Address;
 const source: PriceSource = new SyntheticRandomWalk();
 
 let stopping = false;
@@ -77,11 +91,11 @@ while (!stopping && (maxIterations === 0 || iteration < maxIterations)) {
     const receipt = await pushSlots(clients, oracle, [word]); // sequential: awaits the receipt
     lastTimestampMs = timestampMs;
     consecutiveFailures = 0;
-    console.log(`[${iteration}] pushed ts=${timestampMs} tx=${receipt.transactionHash}`);
+    console.log(`[${iteration}] pushed ts=${timestampMs} tx=${receipt.hash}`);
 
     if (verifyReadback) {
       const feedId = feedIdOf(creator, clients.chainId, slotIndex, 0);
-      const data = await readOracleData(clients.publicClient, oracle, feedId);
+      const data = await readOracleData(clients.provider, oracle, feedId);
       if (data.timestampMs !== timestampMs) {
         // an older word is silently ignored on-chain — surface it here
         console.error(

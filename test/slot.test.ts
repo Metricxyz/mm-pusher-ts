@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: MIT
+/**
+ * Pins `src/compressed/slot.ts`'s 32-byte word layout: a hand-computed
+ * single-lane word (so the byte OFFSETS of each lane/timestamp/slotId field
+ * are pinned, not just the round-trip), plus a round-trip test through
+ * realistic multi-lane data (including the 0xFF empty sentinel and the
+ * 10000-bps/index-251 spread boundary) and out-of-range rejection for
+ * timestamp/slotId. No client-library dependency — `packSlotWord`/
+ * `unpackSlotWord` are pure bigint bit-twiddling, unaffected by the ethers
+ * v6 migration.
+ */
 import { describe, expect, it } from 'vitest';
 import { quantizeU64x32 } from '../src/compressed/u64x32.js';
 import { decodeSpreadIndex, encodeSpreadBps } from '../src/compressed/codebook.js';

@@ -8,9 +8,21 @@
  * strict per-slot monotonicity is the only replay protection: a word with an older
  * timestamp is SILENTLY ignored, which is why this script reads everything back.
  *
+ * What happens: encodes two live lanes + two empty ones into a single slot
+ * word (`packSlotWord`), pushes it as raw calldata (`pushSlots`), then reads
+ * every one of the 4 positions back and asserts they decode to exactly what
+ * was pushed (accounting for U64x32's price quantization and the codebook's
+ * spread rounding) — this is the reference implementation every other
+ * compressed-lane script builds on.
+ *
+ * Env: RPC_URL, COMPRESSED_ORACLE_ADDRESS, PUSHER_PRIVATE_KEY, SLOT_INDEX, [CREATOR_ADDRESS]
  * Run: npx tsx scripts/03-push-once.ts
+ *
+ * Place in the package: compressed lane, step 2 — the one-shot counterpart
+ * to script 04's continuous loop; this is what `npm run demo` exercises to
+ * prove the push+readback round-trip works end to end against a live chain.
  */
-import type { Address, Hex } from 'viem';
+import type { Address, Hex } from '../src/common/types.js';
 import { packSlotWord, type Lane } from '../src/compressed/slot.js';
 import { quantizeU64x32 } from '../src/compressed/u64x32.js';
 import { decodeSpreadIndex, encodeSpreadBps } from '../src/compressed/codebook.js';
@@ -27,7 +39,7 @@ const clients = await makeClients({
 });
 // Whose namespace do the words land in? The creator's, if this key was delegated
 // via allowPushers (script 02); otherwise the pusher's own address.
-const creator = envOr('CREATOR_ADDRESS', clients.account!.address) as Address;
+const creator = envOr('CREATOR_ADDRESS', clients.wallet!.address) as Address;
 
 // ── 1. the prices this MM wants to publish (1e8-scaled integers + spreads in bps) ──
 const lanes: [Lane, Lane, Lane, Lane] = [
@@ -44,14 +56,14 @@ console.log(`slot word: ${word}`);
 
 // ── 3. push: raw calldata straight to the oracle address (its fallback() is the entry point) ──
 const receipt = await pushSlots(clients, oracle, [word]);
-console.log(`pushed in tx ${receipt.transactionHash} (gas ${receipt.gasUsed})`);
+console.log(`pushed in tx ${receipt.hash} (gas ${receipt.gasUsed})`);
 
 // ── 4. read back and verify EXACTLY what a consumer will see ──
 let failed = false;
 for (let pos = 0; pos < 4; pos++) {
   const lane = lanes[pos];
   const feedId = feedIdOf(creator, clients.chainId, slotIndex, pos);
-  const data = await readOracleData(clients.publicClient, oracle, feedId);
+  const data = await readOracleData(clients.provider, oracle, feedId);
   if (lane === 'empty') {
     // empty sentinel reads as never-pushed: price 0 / spreads 10000 / timestamp 0
     if (data.price !== 0n || data.timestampMs !== 0n || data.spread0 !== 10_000) {

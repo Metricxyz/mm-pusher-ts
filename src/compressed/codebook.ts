@@ -9,6 +9,29 @@
  * 10000 for indices 251..255. Index 255 (0xFF) doubles as the contract's empty-lane
  * sentinel (s0 == s1 == 0xFF => the lane reads as never-pushed), so the encoder
  * NEVER returns it — 10000 bps encodes as index 251.
+ *
+ * Purpose: encode/decode the one-byte "spread in bps" fields packed into each
+ * slot lane (see `slot.ts`), using the same 256-entry lookup table the
+ * on-chain contract uses, so a locally-encoded spread decodes to the exact
+ * bps value the contract will report back.
+ *
+ * What happens inside: `codebook.json` is imported as a plain JS array (via
+ * `resolveJsonModule`) and re-exported as `CODEBOOK`; `decodeSpreadIndex` is
+ * a direct table lookup, `encodeSpreadBps` is a binary search for the
+ * smallest index whose table value is >= the requested bps (a spread must
+ * never be UNDERSTATED, so encoding always rounds up to the next entry).
+ *
+ * Inputs/outputs/env: `decodeSpreadIndex(index: number): number`,
+ * `encodeSpreadBps(bps: number): number` (both throw `RangeError` on
+ * out-of-domain input); `CODEBOOK` (readonly number[]) and
+ * `EMPTY_SENTINEL_INDEX` (255) are exported for callers that need the raw
+ * table or the sentinel value directly (e.g. `slot.ts`'s empty-lane packing).
+ * No env vars, no network I/O — purely local table lookups.
+ *
+ * Place in the package: no client/RPC/ABI dependency, unaffected by the
+ * ethers v6 client-library migration (header doc expanded here only);
+ * consumed by `slot.ts` for lane packing/unpacking and directly by scripts
+ * that display or validate spreads (e.g. `scripts/03-push-once.ts`).
  */
 import table from './codebook.json';
 

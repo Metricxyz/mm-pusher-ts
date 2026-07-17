@@ -12,6 +12,32 @@ import {PythOracle} from "../../../contracts/oracles/providers/PythOracle.sol";
 /// The PythLazer proxy owner MUST be the broadcasting EOA: vm.prank does not survive
 /// --broadcast, and updateTrustedSigner is onlyOwner. Do not pass --sender with a
 /// mismatched --private-key.
+///
+/// Purpose: stand up one local instance of EACH oracle the TS package talks
+/// to — CompressedOracleV1 (no external deps) and PythOracle behind a real
+/// PythLazer proxy (mirroring how it's actually deployed) — so
+/// `demo/anvil-demo.sh` can drive every script against a live chain without
+/// touching any real network.
+///
+/// What happens: deploys CompressedOracleV1 directly; deploys a PythLazer
+/// implementation + TransparentUpgradeableProxy in front of it and registers
+/// DEMO_SIGNER_PK's address as the trusted Lazer signer (the SAME key
+/// `src/pyth/lazer.ts`'s `DEMO_SIGNER_PRIVATE_KEY` derives, so
+/// `demo/build-demo-update.ts`'s locally-signed envelopes verify against
+/// this proxy); deploys PythOracle wired to that proxy and funds it with
+/// PYTH_FEE_FUND wei (covers ~1000 pushes at the 1-wei Lazer verification
+/// fee each); finally prints a one-line JSON of the three deployed
+/// addresses to stdout for the shell driver to `grep`/parse.
+///
+/// Inputs/outputs/env: no env vars read directly — `vm.startBroadcast()`
+/// picks up `--private-key`/`--sender` from the `forge script` CLI
+/// invocation (see `demo/anvil-demo.sh`). Output: one JSON line on stdout,
+/// `{"compressedOracle":"0x..","pythOracle":"0x..","pythLazer":"0x.."}`.
+///
+/// Place in the package: invoked by `demo/anvil-demo.sh` right after anvil
+/// comes up; its stdout is parsed to export
+/// COMPRESSED_ORACLE_ADDRESS/PYTH_ORACLE_ADDRESS for every subsequent
+/// `scripts/*.ts` invocation in the demo run.
 contract DeployDemo is Script {
     uint256 constant DEMO_SIGNER_PK = uint256(keccak256("lazer-test-signer"));
     uint256 constant MAX_TIME_DRIFT_SECONDS = 60; // same as the repo's own tests

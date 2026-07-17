@@ -5,8 +5,33 @@
  * The feedId's `slotIndex`, the slot word's low byte `slotId` (see slot.ts) and the
  * env var SLOT_INDEX are the SAME number: the storage-slot coordinate inside the
  * creator's namespace.
+ *
+ * Purpose: let any caller derive a feed's bytes32 id purely from public
+ * coordinates (creator address, chain id, slot, position) WITHOUT a chain
+ * round-trip — there is no on-chain registry to query. `readFeedIdOf` in
+ * `oracle.ts` exists only to cross-check this local derivation matches the
+ * contract's own `feedIdOf`.
+ *
+ * What happens inside: `feedIdOf` bit-packs the four fields into a 32-byte
+ * hex string with plain bigint shifts (no ABI encoding needed — this is a
+ * fixed positional layout, not a Solidity `abi.encode`); `parseFeedId`
+ * reverses that, validating each field's range and rejecting the zero
+ * creator (an all-zero feedId cannot be valid — creator is checked first,
+ * position range second, matching the contract's own decode order).
+ *
+ * `getAddress` is the one ethers import here (feed-id.ts is otherwise pure
+ * bigint math): it EIP-55 checksums the creator address recovered from the
+ * feedId's high bits.
+ *
+ * Inputs/outputs/env: `feedIdOf(creator, chainId, slotIndex, positionIndex):
+ * Hex`, `parseFeedId(feedId: Hex): ParsedFeedId`. Both throw `RangeError` on
+ * out-of-domain input. No env vars, no I/O.
+ *
+ * Place in the package: consumed by every compressed-lane script (01, 03,
+ * 04, 05, 06) and by `oracle.ts`'s cross-check read.
  */
-import { getAddress, type Address, type Hex } from 'viem';
+import { getAddress } from 'ethers';
+import type { Address, Hex } from '../common/types.js';
 
 const X80 = (1n << 80n) - 1n;
 

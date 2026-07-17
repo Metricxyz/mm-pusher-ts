@@ -4,10 +4,26 @@
  * The word carries its own timestamp — a stale one makes updateBySignature return
  * false (no revert), so we simulate first and report honestly.
  *
+ * Purpose: demonstrate the "creator signs, a relayer submits" alternative to
+ * scripts 03/04's direct push — useful when the creator's key must stay
+ * offline entirely and only ever produces signatures.
+ *
+ * What happens: builds a standalone, provider-less `Wallet` for the creator
+ * (signs only, never sends) from `CREATOR_PRIVATE_KEY`; packs one lane into a
+ * slot word, signs its `slotUpdateDigest`; a SEPARATE `PUSHER_PRIVATE_KEY`-
+ * connected `Clients` relays it via `updateBySignature`, which simulates
+ * first (a stale word returns `{ accepted: false }` with no gas spent and no
+ * revert) and only sends the real transaction if the simulate says it will
+ * be accepted; finally reads position 0 back to confirm the timestamp landed.
+ *
+ * Env: RPC_URL, COMPRESSED_ORACLE_ADDRESS, CREATOR_PRIVATE_KEY, PUSHER_PRIVATE_KEY, SLOT_INDEX
  * Run: npx tsx scripts/06-update-by-signature.ts
+ *
+ * Place in the package: compressed lane, alternative write path to scripts
+ * 03/04 — exercised by `demo/anvil-demo.sh` as its own scenario.
  */
-import { privateKeyToAccount } from 'viem/accounts';
-import type { Address, Hex } from 'viem';
+import { Wallet } from 'ethers';
+import type { Address, Hex } from '../src/common/types.js';
 import { packSlotWord, type Lane } from '../src/compressed/slot.js';
 import { feedIdOf } from '../src/compressed/feed-id.js';
 import {
@@ -21,7 +37,7 @@ import { makeClients } from '../src/common/clients.js';
 
 const oracle = requireEnv('COMPRESSED_ORACLE_ADDRESS') as Address;
 const slotIndex = envInt('SLOT_INDEX', 0);
-const creator = privateKeyToAccount(requireEnv('CREATOR_PRIVATE_KEY') as Hex); // signs, does NOT send
+const creator = new Wallet(requireEnv('CREATOR_PRIVATE_KEY') as Hex); // signs, does NOT send
 const clients = await makeClients({
   rpcUrl: requireEnv('RPC_URL'),
   privateKey: requireEnv('PUSHER_PRIVATE_KEY') as Hex, // the relayer
@@ -50,10 +66,10 @@ if (!accepted) {
   console.error('update rejected as stale (on-chain timestamp is newer) — nothing was sent');
   process.exit(1);
 }
-console.log(`relayed in tx ${receipt!.transactionHash}`);
+console.log(`relayed in tx ${receipt!.hash}`);
 
 const feedId = feedIdOf(creator.address, clients.chainId, slotIndex, 0);
-const data = await readOracleData(clients.publicClient, oracle, feedId);
+const data = await readOracleData(clients.provider, oracle, feedId);
 if (data.timestampMs !== timestampMs) {
   console.error(`FAILED: readback ts ${data.timestampMs} != ${timestampMs}`);
   process.exit(1);

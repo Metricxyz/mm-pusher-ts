@@ -11,9 +11,24 @@
  * before production use; the oracle's expected property set is exactly
  * price/exponent/confidence/feedUpdateTimestamp.
  *
+ * What happens: opens a WebSocket to `LAZER_WS_URL`, subscribes to
+ * `LAZER_FEED_IDS`, and on every message pushes the RAW `evm` payload onto a
+ * one-slot queue (only the newest update is kept — the relay loop is
+ * sequential and on-chain monotonicity makes skipped intermediates
+ * harmless); the loop drains that queue one at a time, deriving each
+ * update's own feed-id list from its payload and relaying via the same
+ * `relayUpdate` core script 10 exercises offline, with the same exponential
+ * backoff + alert-hook-after-5-failures pattern as script 04.
+ *
+ * Env: PYTH_ORACLE_ADDRESS, LAZER_WS_URL, LAZER_ACCESS_TOKEN, RPC_URL,
+ * PUSHER_PRIVATE_KEY, [LAZER_FEED_IDS, MAX_ITERATIONS, MIN_ORACLE_BALANCE_WEI]
  * Run: npx tsx scripts/11-pyth-run-pusher.ts
+ *
+ * Place in the package: pyth lane, the production-shaped counterpart to
+ * script 10's one-shot walkthrough. Not runnable offline (needs a live
+ * Lazer WS endpoint) — `demo/anvil-demo.sh` exercises script 10 instead.
  */
-import type { Address, Hex } from 'viem';
+import type { Address, Hex } from '../src/common/types.js';
 import { parseEnvelope, parsePayload } from '../src/pyth/lazer.js';
 import { getOracleBalance, relayUpdate } from '../src/pyth/oracle.js';
 import { envInt, envOr, requireEnv } from '../src/common/env.js';
@@ -35,7 +50,7 @@ let stopping = false;
 process.on('SIGINT', () => (stopping = true));
 process.on('SIGTERM', () => (stopping = true));
 
-const balance = await getOracleBalance(clients.publicClient, oracle);
+const balance = await getOracleBalance(clients.provider, oracle);
 if (balance < minBalance) {
   console.error(
     `WARNING: oracle balance ${balance} wei < ${minBalance} — every push burns 1 wei; top up soon.`,
@@ -92,7 +107,7 @@ while (!stopping && (maxIterations === 0 || relayed < maxIterations)) {
     const receipt = await relayUpdate(clients, oracle, ids, update);
     relayed += 1;
     consecutiveFailures = 0;
-    console.log(`[${relayed}] relayed tx=${receipt.transactionHash}`);
+    console.log(`[${relayed}] relayed tx=${receipt.hash}`);
   } catch (err) {
     consecutiveFailures += 1;
     const backoffMs = Math.min(30_000, 1000 * 2 ** Math.min(consecutiveFailures, 5));

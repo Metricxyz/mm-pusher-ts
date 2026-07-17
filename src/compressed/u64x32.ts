@@ -4,6 +4,26 @@
  * Packed u32 layout: [exponent:5][mantissa:27]; decoded value = mantissa << exponent.
  * Encoding rounds DOWN: the smallest exponent is chosen so the mantissa fits 27 bits,
  * and the bits shifted out are lost. See docs/u64x32.md.
+ *
+ * Purpose: give the off-chain scripts the EXACT same lossy quantization the
+ * Solidity library applies on-chain, so a pusher can predict what a pushed
+ * price will read back as (`quantizeU64x32`) before spending gas on it.
+ *
+ * What happens inside: pure bigint/number bit-twiddling — no ABI encoding,
+ * no RPC, no cryptography. `encodeU64x32` repeatedly halves the mantissa and
+ * bumps the exponent until it fits 27 bits (rounding down, discarding the
+ * shifted-out low bits); `decodeU64x32` reverses that into the quantized
+ * bigint value actually stored on-chain.
+ *
+ * Inputs/outputs/env: `encodeU64x32(bigint): number` (a packed uint32),
+ * `decodeU64x32(number): bigint`, `quantizeU64x32(bigint): bigint`
+ * (round-trip helper). No env vars, no I/O.
+ *
+ * Place in the package: this file has NO client/RPC/ABI dependency and is
+ * untouched by the ethers v6 client-library migration (only its header doc
+ * was expanded here); it is a leaf module consumed by `slot.ts` (one lane
+ * field) and directly by scripts/tests that need to predict on-chain
+ * quantization.
  */
 export const MANT_BITS = 27;
 export const MANT_MAX = (1n << 27n) - 1n;

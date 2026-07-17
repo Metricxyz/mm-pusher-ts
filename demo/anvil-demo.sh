@@ -4,6 +4,30 @@
 # compressed script (01..06, 04 bounded) + stale-ignore negative case -> pyth file-mode
 # relay (10). Script 11 (WS) is not runnable offline; it shares its relay core with 10.
 # Exits non-zero on ANY failure. This IS the CI integration test (npm run demo).
+#
+# Purpose: the single end-to-end rehearsal that proves the whole package
+# (both oracle lanes, all scripts, the ethers v6 client plumbing) works
+# against a REAL chain, not just against unit-level pinned vectors. `npm run
+# demo` is this file; a green run is the acceptance bar for any change here,
+# including the viem -> ethers migration.
+#
+# What happens: starts a throwaway anvil node on ANVIL_PORT (default 8570),
+# deploys both oracles via DeployDemo.s.sol, exports the deployed addresses,
+# then drives the compressed lane (derive -> delegate -> push-once ->
+# stale-ignore negative case -> bounded production loop -> price guard ->
+# signed-update relay) followed by the pyth lane (build a demo-signed Lazer
+# envelope, relay it via script 10's file mode). Any script exiting non-zero
+# (via `set -euo pipefail`) aborts the whole run; the EXIT trap always kills
+# the anvil process and removes the temp envelope file.
+#
+# Env: ANVIL_PORT (optional, default 8570). Everything else (RPC_URL,
+# CREATOR_PRIVATE_KEY, PUSHER_PRIVATE_KEY, SLOT_INDEX,
+# COMPRESSED_ORACLE_ADDRESS, PYTH_ORACLE_ADDRESS, LAZER_UPDATE_FILE,
+# LAZER_FEED_IDS) is derived/exported by this script itself for the child
+# `npx tsx` processes.
+#
+# Place in the package: `npm run demo` runs exactly this file; it is the
+# non-negotiable green-twice gate for any change under examples/mm-pusher-ts.
 set -euo pipefail
 cd "$(dirname "$0")/.."             # examples/mm-pusher-ts
 REPO_ROOT="$(cd ../.. && pwd)"

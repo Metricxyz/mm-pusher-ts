@@ -1,5 +1,23 @@
 // SPDX-License-Identifier: MIT
-import { hashMessage } from 'viem';
+/**
+ * Pins `pusherConsentDigest`/`slotUpdateDigest` (src/compressed/oracle.ts)
+ * against `demo/GenerateVectors.s.sol`'s own Solidity computation of the same
+ * two digests (via OpenZeppelin's `MessageHashUtils.toEthSignedMessageHash`).
+ *
+ * WHAT this pins: that our TS `keccak256(abi.encode(...))` inner digest,
+ * once wrapped with the EIP-191 personal-sign prefix, is byte-identical to
+ * what the Solidity contract computes internally before `ECDSA.recover` —
+ * i.e. that a signature produced over our TS digest will actually verify
+ * on-chain. `hashMessage(getBytes(digest))` is ethers' equivalent of
+ * Solidity's `toEthSignedMessageHash(bytes32)`.
+ *
+ * WHY it matters: these two digests are exactly what `signDigest` signs in
+ * scripts 02 and 06 (pusher consent / creator-signed slot update) — a wrong
+ * digest here means every signature built on top of it silently fails
+ * on-chain (`InvalidSignature`/wrong-signer style reverts), so this is
+ * pinned against the Solidity source of truth, not just re-derived in TS.
+ */
+import { getBytes, hashMessage } from 'ethers';
 import { describe, expect, it } from 'vitest';
 import { pusherConsentDigest, slotUpdateDigest } from '../src/compressed/oracle.js';
 import vectors from './vectors.json';
@@ -11,11 +29,11 @@ const CREATOR = '0x3333333333333333333333333333333333333333' as const;
 describe('compressed oracle signature digests (pinned from Solidity MessageHashUtils)', () => {
   it('pusher consent digest matches toEthSignedMessageHash pin', () => {
     const inner = pusherConsentDigest(31337n, ORACLE, 1800000000n, PUSHER, CREATOR);
-    expect(hashMessage({ raw: inner })).toBe(vectors.consentDigest);
+    expect(hashMessage(getBytes(inner))).toBe(vectors.consentDigest);
   });
 
   it('slot update digest matches toEthSignedMessageHash pin', () => {
     const inner = slotUpdateDigest(31337n, ORACLE, CREATOR, 0xabcdefn);
-    expect(hashMessage({ raw: inner })).toBe(vectors.slotUpdateDigest);
+    expect(hashMessage(getBytes(inner))).toBe(vectors.slotUpdateDigest);
   });
 });

@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: MIT
+/**
+ * Pins `src/compressed/codebook.ts` against two things: (1) the canonical
+ * JSON source of truth under `contracts/oracles/compressed/codebook/`, so
+ * the committed `codebook.json` copy this package ships cannot silently
+ * drift from the Solidity-side table, and (2) a set of hand-derived
+ * boundary/rounding pins (shape, decode, encode-rounds-up, the 0xFF
+ * sentinel is never returned by the encoder) that mirror
+ * `Codebook256.sol`'s behavior. No client-library dependency — this file is
+ * unaffected by the ethers v6 migration.
+ */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';

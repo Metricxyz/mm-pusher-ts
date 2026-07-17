@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: MIT
+/**
+ * Toolchain canary: proves vitest actually runs under ESM with native
+ * bigint support before any real test file's failure could be confused with
+ * a broken harness. Deliberately has zero dependency on this package's own
+ * code or its client library — if this test fails, the problem is the test
+ * runner/config, not the migration.
+ */
 import { describe, expect, it } from 'vitest';
 
 describe('toolchain smoke', () => {
