@@ -8,8 +8,7 @@
 # Purpose: the single end-to-end rehearsal that proves the whole package
 # (both oracle lanes, all scripts, the ethers v6 client plumbing) works
 # against a REAL chain, not just against unit-level pinned vectors. `npm run
-# demo` is this file; a green run is the acceptance bar for any change here,
-# completed ethers v6 client integration.
+# demo` is this file; a green run is the acceptance bar for any change here.
 #
 # What happens: starts a throwaway anvil node on ANVIL_PORT (default 8570),
 # deploys both oracles via DeployDemo.s.sol, exports the deployed addresses,
