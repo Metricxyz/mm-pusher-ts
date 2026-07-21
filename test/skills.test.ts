@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const SKILLS_DIR = join(REPO_ROOT, 'skills');
-// backtick-quoted repo-relative paths, e.g. `docs/app-creation-quickstart.md`
+// backtick-quoted repo-relative paths, e.g. `docs/anchored-price-provider-quickstart.md`
 const PATH_RE = /`((?:contracts|docs|script|examples|skills|test)\/[^`\s]+)`/g;
 
 describe('agent skills', () => {
