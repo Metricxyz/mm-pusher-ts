@@ -21,7 +21,7 @@
  * backoff + alert-hook-after-5-failures pattern as script 04.
  *
  * Env: PYTH_ORACLE_ADDRESS, LAZER_WS_URL, LAZER_ACCESS_TOKEN, RPC_URL,
- * PUSHER_PRIVATE_KEY, [LAZER_FEED_IDS, MAX_ITERATIONS, MIN_ORACLE_BALANCE_WEI]
+ * PUSHER_PRIVATE_KEY, [LAZER_FEED_IDS, MAX_ITERATIONS]
  * Run: npx tsx scripts/11-pyth-run-pusher.ts
  *
  * Place in the package: pyth lane, the production-shaped counterpart to
@@ -30,7 +30,7 @@
  */
 import type { Address, Hex } from '../src/common/types.js';
 import { parseEnvelope, parsePayload } from '../src/pyth/lazer.js';
-import { getOracleBalance, relayUpdate } from '../src/pyth/oracle.js';
+import { relayUpdate } from '../src/pyth/oracle.js';
 import { envInt, envOr, requireEnv } from '../src/common/env.js';
 import { makeClients } from '../src/common/clients.js';
 import { describeRevert } from '../src/common/errors.js';
@@ -40,7 +40,6 @@ const wsUrl = requireEnv('LAZER_WS_URL');
 const token = requireEnv('LAZER_ACCESS_TOKEN');
 const feedIds = envOr('LAZER_FEED_IDS', '1,2').split(',').map(Number);
 const maxIterations = envInt('MAX_ITERATIONS', 0);
-const minBalance = BigInt(envInt('MIN_ORACLE_BALANCE_WEI', 1000));
 const clients = await makeClients({
   rpcUrl: requireEnv('RPC_URL'),
   privateKey: requireEnv('PUSHER_PRIVATE_KEY') as Hex,
@@ -49,13 +48,6 @@ const clients = await makeClients({
 let stopping = false;
 process.on('SIGINT', () => (stopping = true));
 process.on('SIGTERM', () => (stopping = true));
-
-const balance = await getOracleBalance(clients.provider, oracle);
-if (balance < minBalance) {
-  console.error(
-    `WARNING: oracle balance ${balance} wei < ${minBalance} — every push burns 1 wei; top up soon.`,
-  );
-}
 
 const queue: Hex[] = [];
 let relayed = 0;
