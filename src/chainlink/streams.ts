@@ -90,6 +90,15 @@ export async function fetchLatestReport(cfg: StreamsConfig, feedId: Hex): Promis
   };
 }
 
+/** REST: list the feed ids this account is entitled to. */
+export async function listFeeds(cfg: StreamsConfig): Promise<Hex[]> {
+  const path = '/api/v1/feeds';
+  const res = await fetch(`${cfg.restUrl}${path}`, { headers: authHeaders('GET', path, cfg) });
+  if (!res.ok) throw new Error(`data streams ${res.status}: ${await res.text()}`);
+  const body = (await res.json()) as { feeds?: Array<{ feedID: string }> };
+  return (body.feeds ?? []).map((f) => hex0x(f.feedID));
+}
+
 /**
  * WebSocket: subscribe to `feedIds` and invoke `onReport(fullReport)` per frame.
  * Returns a stop() that closes the socket. HA/v2 endpoints (`/api/v2/ws`) work the
