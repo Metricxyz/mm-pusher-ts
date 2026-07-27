@@ -14,7 +14,8 @@
     "fmt:check": "prettier --check .",
     "demo": "bash demo/anvil-demo.sh",
     "vectors:regen": "bash demo/regen-vectors.sh",
-    "test:live": "RUN_LIVE=1 vitest run test/chainlink-live.test.ts"
+    "test:live": "RUN_LIVE=1 vitest run test/chainlink-live.test.ts",
+    "test:live:push": "RUN_LIVE=1 RUN_LIVE_PUSH=1 vitest run test/chainlink-live.test.ts"
   },
   "dependencies": {
     "ethers": "^6.13.0"

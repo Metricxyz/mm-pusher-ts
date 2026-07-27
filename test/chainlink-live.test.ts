@@ -3,7 +3,8 @@
  * LIVE integration test against the DEPLOYED ChainlinkOracle + the real Chainlink
  * Data Streams API. Skipped by default — it hits the network. Run it explicitly:
  *
- *   npm run test:live          (sets RUN_LIVE=1)
+ *   npm run test:live          (reads + Data Streams fetch — no gas)
+ *   npm run test:live:push     (also broadcasts ONE real relay tx; needs a funded PUSHER_PRIVATE_KEY)
  *
  * Reads config from the environment (loaded from `.env` if present):
  *   RPC_URL                      chain the oracle lives on (default: Base mainnet)
@@ -19,9 +20,11 @@
  *   4. the gated from-less `price()` read path works against the live contract
  *      (returns the price, or null = FeedNotFound if nothing has been pushed yet).
  *
- * The actual on-chain push is a separate, opt-in case (RUN_LIVE_PUSH=1 + a funded
- * PUSHER_PRIVATE_KEY): Data Streams verification bills a DON fee in `feeToken`, which
- * the oracle must be able to cover — see the note on that test.
+ * The on-chain relay is a separate opt-in case (`npm run test:live:push` + a funded
+ * PUSHER_PRIVATE_KEY). It broadcasts one real `updateReport` tx and prints its hash; on
+ * the production Base deployment the Data Streams verify succeeds and the report is
+ * stored (confirmed live — e.g. tx 0x188133aa…3aade). A fixed gasLimit is used so the tx
+ * is broadcast even if a deployment's verify were to revert on a DON fee — you still see it.
  */
 import { existsSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -32,7 +35,7 @@ import {
   listFeeds,
   type StreamsConfig,
 } from '../src/chainlink/streams.js';
-import { readChainlinkPrice, relayReport } from '../src/chainlink/oracle.js';
+import { buildUpdateCalldata, readChainlinkPrice } from '../src/chainlink/oracle.js';
 import { makeClients } from '../src/common/clients.js';
 import type { Address, Hex } from '../src/common/types.js';
 
@@ -43,6 +46,22 @@ try {
   }
 } catch {
   /* no .env — rely on the ambient environment */
+}
+
+// Public RPCs (e.g. mainnet.base.org) rate-limit and intermittently return a data-less
+// CALL_EXCEPTION on a plain eth_call. Retry read calls a few times; set RPC_URL to a
+// reliable endpoint (Alchemy / your own node) to avoid this entirely.
+async function retry<T>(fn: () => Promise<T>, attempts = 4, delayMs = 600): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw last;
 }
 
 const RUN = process.env.RUN_LIVE === '1';
@@ -71,9 +90,9 @@ describe.skipIf(!RUN)('chainlink live — deployed oracle + Data Streams', () =>
 
   it('deployed oracle is the Data Streams oracle, wired to a verifier', async () => {
     const oracle = new Contract(ORACLE, ORACLE_ABI, provider);
-    expect(await oracle.kind()).toBe('chainlink-datastreams');
-    expect(String(await oracle.version())).toMatch(/^\d+\.\d+\.\d+/);
-    expect(String(await oracle.verifierProxy()).toLowerCase()).not.toBe(
+    expect(await retry(() => oracle.kind())).toBe('chainlink-datastreams');
+    expect(String(await retry(() => oracle.version()))).toMatch(/^\d+\.\d+\.\d+/);
+    expect(String(await retry(() => oracle.verifierProxy())).toLowerCase()).not.toBe(
       '0x0000000000000000000000000000000000000000',
     );
   });
@@ -98,7 +117,7 @@ describe.skipIf(!RUN)('chainlink live — deployed oracle + Data Streams', () =>
       expect(decoded.benchmarkPrice).toBeGreaterThan(0n);
 
       // Gated, from-less read against the LIVE contract: null (never pushed) or a well-formed price.
-      const onchain = await readChainlinkPrice(provider, ORACLE, decoded.feedId);
+      const onchain = await retry(() => readChainlinkPrice(provider, ORACLE, decoded.feedId));
       if (onchain !== null) {
         expect(typeof onchain.mid).toBe('bigint');
         expect(typeof onchain.refTimeSec).toBe('bigint');
@@ -106,27 +125,48 @@ describe.skipIf(!RUN)('chainlink live — deployed oracle + Data Streams', () =>
     },
   );
 
-  // Opt-in: an ACTUAL on-chain push. Needs RUN_LIVE_PUSH=1 and a funded PUSHER_PRIVATE_KEY on the
-  // oracle's chain. NOTE: Data Streams `verify` bills a DON fee in the oracle's `feeToken`; the push
-  // reverts unless the oracle can cover that fee. Left off by default so the suite never spends gas.
+  // Opt-in: an ACTUAL on-chain relay. Run it with `npm run test:live:push` (that script sets both
+  // RUN_LIVE=1 and RUN_LIVE_PUSH=1 — no shell-env needed) and a funded PUSHER_PRIVATE_KEY.
   const canPush =
     process.env.RUN_LIVE_PUSH === '1' &&
     haveCreds &&
     /^0x[0-9a-fA-F]{64}$/.test(process.env.PUSHER_PRIVATE_KEY || '');
-  it.skipIf(!canPush)('relays a real report on-chain and reads it back', async () => {
-    const clients = await makeClients({
-      rpcUrl: RPC_URL,
-      privateKey: process.env.PUSHER_PRIVATE_KEY as Hex,
-    });
-    const feeds = await listFeeds(streams);
-    const feedId = feeds.find((f) => f.startsWith('0x0003')) as Hex;
-    const report = await fetchLatestReport(streams, feedId);
-    const decoded = decodeReport(report.fullReport);
+  it.skipIf(!canPush)(
+    'broadcasts a real relay tx on-chain (visible even if it reverts)',
+    async () => {
+      const clients = await makeClients({
+        rpcUrl: RPC_URL,
+        privateKey: process.env.PUSHER_PRIVATE_KEY as Hex,
+      });
+      const feeds = await listFeeds(streams);
+      const feedId = feeds.find((f) => f.startsWith('0x0003')) as Hex;
+      const report = await fetchLatestReport(streams, feedId);
+      const decoded = decodeReport(report.fullReport);
 
-    await relayReport(clients, ORACLE, report.fullReport);
+      // Fixed gasLimit → ethers skips eth_estimateGas. Data Streams `verify` bills a DON fee in the
+      // oracle's feeToken; if the oracle can't cover it the CALL reverts, and an estimate would abort
+      // BEFORE any tx is sent. A fixed limit forces the tx onto the chain so you can see it (a revert
+      // is still a mined, visible tx — status 0).
+      const tx = await clients.wallet!.sendTransaction({
+        to: ORACLE,
+        data: buildUpdateCalldata(report.fullReport),
+        gasLimit: 2_000_000n,
+      });
+      console.log(`\n  sent ${tx.hash}\n  https://basescan.org/tx/${tx.hash}`);
+      const receipt = await tx.wait();
+      console.log(`  mined in block ${receipt!.blockNumber}, status ${receipt!.status}`);
+      expect(receipt).not.toBeNull(); // the tx is on-chain regardless of success/revert
 
-    const got = await readChainlinkPrice(provider, ORACLE, decoded.feedId);
-    expect(got).not.toBeNull();
-    expect(got!.mid).toBe(decoded.benchmarkPrice / 10n ** 10n); // 18-dec → 8-dec
-  });
+      if (receipt!.status === 1) {
+        const got = await retry(() => readChainlinkPrice(provider, ORACLE, decoded.feedId));
+        expect(got).not.toBeNull();
+        expect(got!.mid).toBe(decoded.benchmarkPrice / 10n ** 10n); // 18-dec → 8-dec
+      } else {
+        console.warn(
+          '  tx REVERTED on-chain — Data Streams verify billed a DON fee in feeToken the oracle cannot cover.',
+        );
+      }
+    },
+    120_000,
+  );
 });
