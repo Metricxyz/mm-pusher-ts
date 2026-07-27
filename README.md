@@ -6,6 +6,8 @@ A self-contained, copyable TypeScript skeleton for the two push paths of this re
   registrationless feedIds, encode prices/spreads into 32-byte slot words, push them.
 - **Pyth lane** (`PythOracle`) — you are a _relayer_: forward Pyth-Lazer-signed updates
   verbatim; the Lazer signature is the only trust anchor.
+- **Chainlink lane** (`ChainlinkOracle`) — you are a _relayer_: forward Chainlink Data Streams
+  DON-signed reports verbatim; the DON signature (checked via the VerifierProxy) is the anchor.
 
 Only runtime dependency: [ethers](https://docs.ethers.org). Node >= 22. Format references:
 [`docs/oracle-packet-structure.md`](../../docs/oracle-packet-structure.md),
@@ -30,9 +32,11 @@ everything below — if `npm run demo` passes, your toolchain and the encoding a
 | ----------------- | ------------------------------------------------------------------------------ |
 | `src/compressed/` | encoding libs (u64x32, codebook, slot word, feedId) + oracle wrapper           |
 | `src/pyth/`       | Lazer payload/envelope codec + relay core + gated readback                     |
+| `src/chainlink/`  | Data Streams client (HMAC auth, REST/WS) + report decode + relay core           |
 | `src/common/`     | env/clients/revert-diagnostics plumbing                                        |
 | `scripts/0x-*.ts` | compressed lane: derive, delegate, push-once, run-pusher, guard, signed update |
 | `scripts/1x-*.ts` | pyth lane: push-once (file/HTTPS), WS relay loop                               |
+| `scripts/2x-*.ts` | chainlink lane: push-once (REST), WS relay loop                                |
 | `demo/`           | anvil demo, local deploy script, pinned-vector generator                       |
 
 ## Compressed lane (publish your own prices)
@@ -79,6 +83,30 @@ Two constraints:
 
 Readback: `getOracleData` is disabled on this oracle (`ReadDisabled`); the scripts read via an
 `eth_call` of `price(feedId, address(0))` with no from-account. `refTime` is in seconds.
+
+## Chainlink Data Streams lane (relay DON-signed reports)
+
+Needs Data Streams API credentials (your Streams "User ID" = API key, "Secret" = API secret). Set
+`CHAINLINK_ORACLE_ADDRESS`, `DATA_STREAMS_API_KEY`, `DATA_STREAMS_API_SECRET`,
+`DATA_STREAMS_REST_URL` / `DATA_STREAMS_WS_URL`, and a feed id. Then:
+
+```bash
+npx tsx scripts/20-chainlink-push-once.ts   # fetch latest report (REST) -> relay -> gated read
+npx tsx scripts/21-chainlink-run-pusher.ts  # WS subscribe -> relay loop (run under a supervisor)
+```
+
+Three things to know:
+
+1. You relay the raw `fullReport`; the oracle verifies the DON signature through the Data Streams
+   VerifierProxy. No on-chain fee — the relayer pays only gas.
+2. Feed ids encode timestamp resolution in the upper nibble of byte 0: `0x1…` = High Frequency
+   Streams ("Streams Ultra", ~40-50 ms, millisecond timestamps, WS-only); `0x0…` = standard (1 s,
+   seconds). The oracle normalizes both to the same 8-decimal `OracleData`.
+3. Auth is HMAC-SHA256 over `"<METHOD> <path> <sha256(body)> <apiKey> <tsMs>"`, identical for REST
+   and WS (`src/chainlink/streams.ts`).
+
+Readback is the same gated `price(feedId, address(0))` call as the Pyth lane; `feedId` here is the
+full 32-byte Data Streams id.
 
 ## Production notes
 
