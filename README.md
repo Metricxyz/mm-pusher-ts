@@ -32,7 +32,7 @@ everything below — if `npm run demo` passes, your toolchain and the encoding a
 | ----------------- | ------------------------------------------------------------------------------ |
 | `src/compressed/` | encoding libs (u64x32, codebook, slot word, feedId) + oracle wrapper           |
 | `src/pyth/`       | Lazer payload/envelope codec + relay core + gated readback                     |
-| `src/chainlink/`  | Data Streams client (HMAC auth, REST/WS) + report decode + relay core           |
+| `src/chainlink/`  | Data Streams client (HMAC auth, REST/WS) + report decode + relay core          |
 | `src/common/`     | env/clients/revert-diagnostics plumbing                                        |
 | `scripts/0x-*.ts` | compressed lane: derive, delegate, push-once, run-pusher, guard, signed update |
 | `scripts/1x-*.ts` | pyth lane: push-once (file/HTTPS), WS relay loop                               |
