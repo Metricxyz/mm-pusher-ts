@@ -65,8 +65,14 @@ for (let pos = 0; pos < 4; pos++) {
   const feedId = feedIdOf(creator, clients.chainId, slotIndex, pos);
   const data = await readOracleData(clients.provider, oracle, feedId);
   if (lane === 'empty') {
-    // empty sentinel reads as never-pushed: price 0 / spreads 10000 / timestamp 0
-    if (data.price !== 0n || data.timestampMs !== 0n || data.spread0 !== 10_000) {
+    // empty sentinel (0xFF/0xFF) reads as the stall marker: price 0 / spreads 0xFFFF
+    // (STALL_SPREAD) / timestamp 0 — every consumer rejects it as stalled/never-pushed.
+    if (
+      data.price !== 0n ||
+      data.timestampMs !== 0n ||
+      data.spread0 !== 0xffff ||
+      data.spread1 !== 0xffff
+    ) {
       console.error(`position ${pos}: expected empty-sentinel readback, got`, data);
       failed = true;
     }
