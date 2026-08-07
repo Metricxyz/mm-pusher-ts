@@ -134,8 +134,11 @@ export function pushSlots(
 ): Promise<TransactionReceipt> {
   if (words.length === 0) throw new Error('pushSlots: no words');
   const { wallet } = requireWallet(clients);
+  // Leading zero byte: the push is the contract's raw-calldata fallback, and a first 4 bytes that
+  // happen to match a function selector would dispatch to that function instead. No selector starts
+  // with 0x00, so the prefix forces the fallback for any word content. Calldata = 0x00 + N×32 bytes.
   return sendAndWait<TransactionReceipt>(
-    wallet.sendTransaction({ to: oracle, data: concat(words) }),
+    wallet.sendTransaction({ to: oracle, data: concat(['0x00', ...words]) }),
   );
 }
 
