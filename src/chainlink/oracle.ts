@@ -2,12 +2,15 @@
 /**
  * ethers v6 wrapper around `ChainlinkOracle` (Data Streams lane).
  *
- * Push: `updateReport(bytes fullReport)` — a normal Solidity call (unlike the
+ * Push: `updateReport(bytes taggedReport)` — a normal Solidity call (unlike the
  * compressed/pyth lanes' selector-less fallback pushes, this one IS ABI-encoded
- * against a named function). The DON signature inside `fullReport` is the only
- * trust anchor (the oracle verifies it via the Data Streams VerifierProxy), so
- * ANYONE can relay a genuine report. value = 0 — the on-chain verification fee is
- * a `0` constant on this deployment.
+ * against a named function). The `bytes` argument is a ONE-BYTE version tag followed
+ * by the DON `fullReport`: `taggedReport = <tag> || <fullReport>`. The tag selects
+ * which Chainlink VerifierProxy version the oracle routes the payload to (v0.5.0 vs
+ * v0.5.1); it is detected off-chain (per feed / per deployment) and prepended here.
+ * The DON signature inside `fullReport` is the only trust anchor (the oracle verifies
+ * it via the routed VerifierProxy), so ANYONE can relay a genuine report. value = 0 —
+ * the on-chain verification fee is a `0` constant on this deployment.
  *
  * Readback: like the other lanes, `ChainlinkOracle`'s public getters revert
  * `ReadDisabled()`; the supported off-chain read is a from-less `eth_call` of
@@ -48,9 +51,20 @@ export const CHAINLINK_ORACLE_ABI = [
 const oracleInterface = new Interface(CHAINLINK_ORACLE_ABI);
 const FEED_NOT_FOUND_SELECTOR = keccak256(toUtf8Bytes('FeedNotFound(bytes32)')).slice(0, 10);
 
-/** ABI-encoded `updateReport(fullReport)` calldata. */
-export function buildUpdateCalldata(fullReport: Hex): Hex {
-  return oracleInterface.encodeFunctionData('updateReport', [fullReport]) as Hex;
+/** Default VerifierProxy version tag (v0.5.0 payable path). Mirrors ChainlinkOracle.TAG_V050. */
+export const TAG_V050 = 0x50;
+/** v0.5.1 gasless verifyView path. Mirrors ChainlinkOracle.TAG_V051. */
+export const TAG_V051 = 0x51;
+
+/** Prefix a full report with a one-byte version tag → the `bytes` the oracle routes on. */
+export function tagReport(fullReport: Hex, tag: number = TAG_V050): Hex {
+  const tagHex = (tag & 0xff).toString(16).padStart(2, '0');
+  return `0x${tagHex}${fullReport.slice(2)}` as Hex;
+}
+
+/** ABI-encoded `updateReport(<tag> || fullReport)` calldata. */
+export function buildUpdateCalldata(fullReport: Hex, tag: number = TAG_V050): Hex {
+  return oracleInterface.encodeFunctionData('updateReport', [tagReport(fullReport, tag)]) as Hex;
 }
 
 /** The shared relay core used by both 20-chainlink-push-once and 21-chainlink-run-pusher. */
@@ -58,11 +72,12 @@ export async function relayReport(
   clients: Clients,
   oracle: Address,
   fullReport: Hex,
+  tag: number = TAG_V050,
 ): Promise<TransactionReceipt> {
   if (!clients.wallet) throw new Error('a private key is required to relay');
   const tx = await clients.wallet.sendTransaction({
     to: oracle,
-    data: buildUpdateCalldata(fullReport),
+    data: buildUpdateCalldata(fullReport, tag),
   });
   const receipt = await tx.wait();
   if (!receipt || receipt.status !== 1) throw new Error(`relay transaction ${tx.hash} reverted`);

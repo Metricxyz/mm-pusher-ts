@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { AbiCoder, Interface } from 'ethers';
-import { buildUpdateCalldata } from '../src/chainlink/oracle.js';
+import { buildUpdateCalldata, tagReport, TAG_V050, TAG_V051 } from '../src/chainlink/oracle.js';
 import { decodeReport, feedResolution, refTimeSecondsOf } from '../src/chainlink/streams.js';
 import type { Hex } from '../src/common/types.js';
 
@@ -33,14 +33,25 @@ function hfsBlob(feedId: Hex, price: bigint, obsMs: bigint): Hex {
 }
 
 describe('chainlink updateReport calldata', () => {
-  const iface = new Interface(['function updateReport(bytes fullReport)']);
+  const iface = new Interface(['function updateReport(bytes taggedReport)']);
 
-  it('is a real selector call that round-trips the report bytes', () => {
+  it('is a real selector call that round-trips the tagged report bytes', () => {
     const report = '0xdeadbeef' as Hex;
-    const calldata = buildUpdateCalldata(report);
+    const calldata = buildUpdateCalldata(report); // default tag = v0.5.0 (0x50)
     expect(calldata.slice(0, 10)).toBe(iface.getFunction('updateReport')!.selector);
     const [decoded] = iface.decodeFunctionData('updateReport', calldata);
-    expect(decoded).toBe(report);
+    expect(decoded).toBe('0x50deadbeef'); // <tag> || report
+  });
+
+  it('prepends the given version tag byte', () => {
+    const report = '0xdeadbeef' as Hex;
+    expect(tagReport(report, TAG_V050)).toBe('0x50deadbeef');
+    expect(tagReport(report, TAG_V051)).toBe('0x51deadbeef');
+    const [decoded] = iface.decodeFunctionData(
+      'updateReport',
+      buildUpdateCalldata(report, TAG_V051),
+    );
+    expect(decoded).toBe('0x51deadbeef');
   });
 });
 

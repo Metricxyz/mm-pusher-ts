@@ -22,13 +22,18 @@ import { makeClients } from '../src/common/clients.js';
 import { describeRevert } from '../src/common/errors.js';
 import { envInt, requireEnv } from '../src/common/env.js';
 import { decodeReport, streamReports, type StreamsConfig } from '../src/chainlink/streams.js';
-import { relayReport } from '../src/chainlink/oracle.js';
+import { relayReport, TAG_V050 } from '../src/chainlink/oracle.js';
 
 const oracle = requireEnv('CHAINLINK_ORACLE_ADDRESS') as Address;
 const feedIds = requireEnv('CHAINLINK_FEED_IDS')
   .split(',')
   .map((s) => s.trim() as Hex);
 const maxIterations = envInt('MAX_ITERATIONS', 0);
+// VerifierProxy version tag (hex byte) the oracle routes on; default v0.5.0. If feeds in this run
+// span multiple verifier versions, split them into separate pushers each with its own tag.
+const verifierTag = process.env.CL_VERIFIER_TAG
+  ? Number.parseInt(process.env.CL_VERIFIER_TAG, 16)
+  : TAG_V050;
 const streams: StreamsConfig = {
   apiKey: requireEnv('DATA_STREAMS_API_KEY'),
   apiSecret: requireEnv('DATA_STREAMS_API_SECRET'),
@@ -78,7 +83,7 @@ while (!stopping && (maxIterations === 0 || relayed < maxIterations)) {
   const [key, fullReport] = entry.value;
   latest.delete(key);
   try {
-    const receipt = await relayReport(clients, oracle, fullReport);
+    const receipt = await relayReport(clients, oracle, fullReport, verifierTag);
     relayed += 1;
     consecutiveFailures = 0;
     console.log(`[${relayed}] relayed ${key} tx=${receipt.hash}`);

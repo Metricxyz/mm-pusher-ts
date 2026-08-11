@@ -27,12 +27,17 @@ import {
   refTimeSecondsOf,
   type StreamsConfig,
 } from '../src/chainlink/streams.js';
-import { readChainlinkPrice, relayReport } from '../src/chainlink/oracle.js';
+import { readChainlinkPrice, relayReport, TAG_V050 } from '../src/chainlink/oracle.js';
 
 const PRICE_SCALE = 10n ** 10n; // Data Streams 18-dec → oracle 8-dec
 
 const oracle = requireEnv('CHAINLINK_ORACLE_ADDRESS') as Address;
 const feedId = requireEnv('CHAINLINK_FEED_ID') as Hex;
+// VerifierProxy version tag (hex byte) the oracle routes on; default v0.5.0. Detected off-chain
+// per feed/deployment — set CL_VERIFIER_TAG=51 for a v0.5.1 (verifyView) proxy.
+const verifierTag = process.env.CL_VERIFIER_TAG
+  ? Number.parseInt(process.env.CL_VERIFIER_TAG, 16)
+  : TAG_V050;
 const streams: StreamsConfig = {
   apiKey: requireEnv('DATA_STREAMS_API_KEY'),
   apiSecret: requireEnv('DATA_STREAMS_API_SECRET'),
@@ -53,7 +58,7 @@ console.log(
 );
 
 // ── 2. relay ──
-const receipt = await relayReport(clients, oracle, report.fullReport);
+const receipt = await relayReport(clients, oracle, report.fullReport, verifierTag);
 console.log(`relayed in tx ${receipt.hash} (gas ${receipt.gasUsed})`);
 
 // ── 3. verify through the gated read path (price normalized to 8 decimals) ──
