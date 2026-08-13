@@ -87,12 +87,21 @@ for (const feed of parsed.feeds) {
     failed = true;
     continue;
   }
-  // normalization mirror: price * 10^(exponent + 8), spread0 = ceil(1e4*conf/price) capped
+  // normalization mirror of LazerConsumer._normalize: price * 10^(exponent + 8),
+  // spread0 = ceil(SPREAD_SCALE * conf / price) saturated at MAX_REAL_SPREAD.
+  //
+  // SPREAD_SCALE is 1e6 (0.01-bps units), NOT 1e4. This mirror used to use 1e4 and cap at 1e4,
+  // i.e. whole bps — the pre-`4cacec0` convention — which understates the spread 100x and would
+  // disagree with any real readback. The cap is 65534 (type(uint16).max - 1), deliberately one
+  // below the 65535 stall sentinel so a saturated REAL spread can never be mistaken for "feed
+  // inactive".
+  const SPREAD_SCALE = 1_000_000n;
+  const MAX_REAL_SPREAD = 65_534n;
   const totalExpo = feed.exponent + 8;
   const wantMid =
     totalExpo >= 0 ? feed.price * 10n ** BigInt(totalExpo) : feed.price / 10n ** BigInt(-totalExpo);
-  const spreadU = (10_000n * feed.confidence + feed.price - 1n) / feed.price;
-  const wantSpread0 = spreadU > 10_000n ? 10_000n : spreadU;
+  const spreadU = (SPREAD_SCALE * feed.confidence + feed.price - 1n) / feed.price;
+  const wantSpread0 = spreadU > MAX_REAL_SPREAD ? MAX_REAL_SPREAD : spreadU;
   const wantRefSec = feed.timestampUs / 1_000_000n;
   const ok =
     got.mid === wantMid &&
