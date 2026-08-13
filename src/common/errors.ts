@@ -39,7 +39,10 @@ for (const [sig, hint] of [
     'FutureTimestamp()',
     'timestamp ahead of chain time beyond the allowed drift — check NTP, retry',
   ],
-  ['BadCalldataLength()', 'push calldata must be a non-zero multiple of 32 bytes'],
+  [
+    'BadCalldataLength()',
+    'push calldata must be one leading zero byte followed by N x 32-byte slot words (total 1 + 32N) — a payload without the zero-byte prefix hits this',
+  ],
   ['FeedNotFound(bytes32)', 'feed has no data yet (or wrong chain / feedId)'],
   ['FeedIdMismatch(uint256,uint32,uint32)', 'calldata feed-id order != payload feed order'],
   ['FeedsLengthMismatch(uint256,uint256)', 'feed-id count != payload feed count'],
