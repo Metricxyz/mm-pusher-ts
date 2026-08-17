@@ -28,6 +28,7 @@
  * script 10's one-shot walkthrough. Not runnable offline (needs a live
  * Lazer WS endpoint) — `demo/anvil-demo.sh` exercises script 10 instead.
  */
+import WebSocket from 'ws';
 import type { Address, Hex } from '../src/common/types.js';
 import { parseEnvelope, parsePayload } from '../src/pyth/lazer.js';
 import { relayUpdate } from '../src/pyth/oracle.js';
@@ -51,7 +52,8 @@ process.on('SIGTERM', () => (stopping = true));
 
 const queue: Hex[] = [];
 let relayed = 0;
-const ws = new WebSocket(wsUrl, { headers: { authorization: `Bearer ${token}` } } as never);
+// `ws` lib (not the global WebSocket): the global ignores `headers`, dropping the Bearer token.
+const ws = new WebSocket(wsUrl, { headers: { authorization: `Bearer ${token}` } });
 ws.addEventListener('open', () => {
   ws.send(
     JSON.stringify({
@@ -60,6 +62,8 @@ ws.addEventListener('open', () => {
       priceFeedIds: feedIds,
       properties: ['price', 'exponent', 'confidence', 'feedUpdateTimestamp'],
       formats: ['evm'],
+      // HEX, not the base64 default — see the note in 10-pyth-push-once.ts.
+      jsonBinaryEncoding: 'hex',
       channel: 'real_time',
     }),
   );
@@ -67,10 +71,19 @@ ws.addEventListener('open', () => {
 });
 ws.addEventListener('message', (ev) => {
   try {
-    const msg = JSON.parse(String(ev.data)) as { type?: string; evm?: { data?: string } };
-    const hex = msg.evm?.data;
-    if (!hex) return; // heartbeats / acks
-    queue.push((hex.startsWith('0x') ? hex : `0x${hex}`) as Hex);
+    const msg = JSON.parse(String(ev.data)) as {
+      type?: string;
+      evm?: { data?: string; encoding?: string };
+    };
+    const raw = msg.evm?.data;
+    if (!raw) return; // heartbeats / acks
+    const hex =
+      msg.evm?.encoding === 'base64'
+        ? `0x${Buffer.from(raw, 'base64').toString('hex')}`
+        : raw.startsWith('0x')
+          ? raw
+          : `0x${raw}`;
+    queue.push(hex as Hex);
   } catch {
     /* non-JSON frame — ignore */
   }

@@ -60,13 +60,25 @@ if (file) {
       priceFeedIds: ids,
       properties: ['price', 'exponent', 'confidence', 'feedUpdateTimestamp'],
       formats: ['evm'],
+      // Ask Lazer for the EVM blob as HEX. Without this it defaults evm.encoding to base64,
+      // which is not a BytesLike and blows up the relay ("invalid BytesLike value").
+      jsonBinaryEncoding: 'hex',
       channel: 'real_time',
     }),
   });
   if (!res.ok) throw new Error(`lazer http ${res.status}: ${await res.text()}`);
-  const body = (await res.json()) as { evm?: { data?: string } };
+  const body = (await res.json()) as { evm?: { data?: string; encoding?: string } };
   if (!body.evm?.data) throw new Error('lazer response carries no evm payload');
-  signedUpdate = (body.evm.data.startsWith('0x') ? body.evm.data : `0x${body.evm.data}`) as Hex;
+  // Honor the encoding Lazer reports: hex -> use directly, base64 -> decode. We request hex above,
+  // but decode defensively so a server-side default flip can't silently break the relay again.
+  const raw = body.evm.data;
+  signedUpdate = (
+    body.evm.encoding === 'base64'
+      ? `0x${Buffer.from(raw, 'base64').toString('hex')}`
+      : raw.startsWith('0x')
+        ? raw
+        : `0x${raw}`
+  ) as Hex;
 }
 
 // ── 2. the feed-id list comes FROM the payload itself, in order ──

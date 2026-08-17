@@ -26,6 +26,7 @@
  * No env vars are read here — callers pass a `StreamsConfig` built from env.
  */
 import { createHash, createHmac } from 'node:crypto';
+import WebSocket from 'ws';
 import { AbiCoder } from 'ethers';
 import type { Hex } from '../common/types.js';
 
@@ -110,9 +111,14 @@ export function streamReports(
   onReport: (fullReport: Hex) => void,
   onClose?: (code: number) => void,
 ): () => void {
-  const path = `/api/v1/ws?feedIDs=${feedIds.join(',')}`;
+  // v1 by default; HA / High Frequency Streams ("Streams Ultra") accounts use /api/v2/ws —
+  // override via DATA_STREAMS_WS_PATH. The HMAC signature below is taken over whatever path is set.
+  const wsPath = process.env.DATA_STREAMS_WS_PATH ?? '/api/v1/ws';
+  const path = `${wsPath}?feedIDs=${feedIds.join(',')}`;
   const headers = authHeaders('GET', path, cfg);
-  const ws = new WebSocket(`${cfg.wsUrl}${path}`, { headers } as never);
+  // NB: use the `ws` library (not Node's global WebSocket) — the global/undici WebSocket ignores
+  // the `headers` option, which would drop the HMAC auth headers and hang on an unauthenticated socket.
+  const ws = new WebSocket(`${cfg.wsUrl}${path}`, { headers });
   ws.addEventListener('open', () => console.log(`data streams ws open, feeds [${feedIds.length}]`));
   ws.addEventListener('message', (ev) => {
     // NOTE: verify the frame shape against current docs. Observed shape:
