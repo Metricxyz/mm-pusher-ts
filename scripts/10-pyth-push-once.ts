@@ -5,7 +5,7 @@
  * The relayer never signs price data: the Lazer signature inside the envelope is the
  * only trust anchor, and ANYONE can push a genuine envelope. The feed-id list in the
  * calldata must match the payload's feed order exactly (FeedIdMismatch otherwise).
- * There is no on-chain fee: the oracle verifies the Lazer signature inline.
+ * The 1-wei verification fee is paid from the ORACLE's balance, not by the sender.
  *
  * Input modes:
  *   file  — LAZER_UPDATE_FILE points at a hex envelope (the offline demo path)
@@ -14,7 +14,8 @@
  * What happens: obtains a signed envelope (from a file, or a one-shot HTTPS
  * fetch to the Lazer service); recovers the feed-id list from the payload
  * itself (never from env — the calldata's id order must match the payload's
- * own order exactly); relays via `relayUpdate`; then, for
+ * own order exactly); checks the oracle's wei balance can cover the 1-wei
+ * verification fee before relaying; relays via `relayUpdate`; then, for
  * every feed in the payload, reads it back through the gated `price()` call
  * and cross-checks the normalized mid/spread/refTime against a local
  * reimplementation of the contract's own normalization math.
@@ -32,7 +33,7 @@
 import { readFileSync } from 'node:fs';
 import type { Address, Hex } from '../src/common/types.js';
 import { parseEnvelope, parsePayload } from '../src/pyth/lazer.js';
-import { readPythPrice, relayUpdate } from '../src/pyth/oracle.js';
+import { getOracleBalance, readPythPrice, relayUpdate } from '../src/pyth/oracle.js';
 import { envOr, requireEnv } from '../src/common/env.js';
 import { makeClients } from '../src/common/clients.js';
 
@@ -86,7 +87,14 @@ const parsed = parsePayload(parseEnvelope(signedUpdate).payload);
 const feedIds = parsed.feeds.map((f) => f.feedId);
 console.log(`relaying feeds [${feedIds}] (payload ts ${parsed.timestampUs}us)`);
 
-// ── 3. relay ──
+// ── 3. fee balance sanity, then relay ──
+const balance = await getOracleBalance(clients.provider, oracle);
+if (balance < 1n) {
+  console.error(
+    `ORACLE BALANCE EMPTY (${balance} wei): the 1-wei verification fee cannot be paid. Top up with a plain transfer.`,
+  );
+  process.exit(1);
+}
 const receipt = await relayUpdate(clients, oracle, feedIds, signedUpdate);
 console.log(`relayed in tx ${receipt.hash} (gas ${receipt.gasUsed})`);
 

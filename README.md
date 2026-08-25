@@ -78,8 +78,8 @@ Two constraints:
 
 1. Subscriptions must request EXACTLY the oracle's property set — price, exponent, confidence,
    feedUpdateTimestamp — in the `evm` format; anything else reverts the whole push.
-2. No on-chain fee — the oracle verifies the Lazer signature inline, so the relayer pays only gas
-   and the oracle needs no balance.
+2. The oracle pays the 1-wei verification fee from its own balance: check
+   `cast balance $PYTH_ORACLE_ADDRESS`, top up with a plain transfer when low.
 
 Readback: `getOracleData` is disabled on this oracle (`ReadDisabled`); the scripts read via an
 `eth_call` of `price(feedId, address(0))` with no from-account. `refTime` is in seconds.

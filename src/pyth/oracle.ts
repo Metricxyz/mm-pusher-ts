@@ -4,8 +4,8 @@
  *
  * Push: raw calldata [feedsLength:2][feedIds:4 each][lazer signed update] to the
  * contract's fallback(); the feed-id list MUST match the payload's feed order
- * (FeedIdMismatch otherwise). value = 0 — there is no on-chain fee; the oracle
- * verifies the Lazer signature inline (ECDSA recover + isValidSigner).
+ * (FeedIdMismatch otherwise). value = 0 — the 1-wei Lazer verification fee is paid
+ * from the ORACLE's own balance (top up with a plain transfer; receive() is payable).
  *
  * Readback: PythOracle's public getters revert ReadDisabled(). The supported
  * off-chain read is an eth_call of price(feedId, address(0)) with NO from account:
@@ -142,4 +142,8 @@ function findRevertData(err: unknown): string | null {
     if (typeof nested === 'string' && nested.startsWith('0x')) return nested;
   }
   return null;
+}
+
+export function getOracleBalance(provider: Provider, oracle: Address): Promise<bigint> {
+  return provider.getBalance(oracle);
 }

@@ -24,10 +24,10 @@ import {PythOracle} from "../../../contracts/oracles/providers/PythOracle.sol";
 /// DEMO_SIGNER_PK's address as the trusted Lazer signer (the SAME key
 /// `src/pyth/lazer.ts`'s `DEMO_SIGNER_PRIVATE_KEY` derives, so
 /// `demo/build-demo-update.ts`'s locally-signed envelopes verify against
-/// this proxy); deploys PythOracle wired to that proxy (no funding needed —
-/// the oracle verifies the Lazer signature inline, there is no on-chain fee);
-/// finally prints a one-line JSON of the three deployed addresses to stdout
-/// for the shell driver to `grep`/parse.
+/// this proxy); deploys PythOracle wired to that proxy and funds it with
+/// PYTH_FEE_FUND wei (covers ~1000 pushes at the 1-wei Lazer verification
+/// fee each); finally prints a one-line JSON of the three deployed
+/// addresses to stdout for the shell driver to `grep`/parse.
 ///
 /// Inputs/outputs/env: no env vars read directly — `vm.startBroadcast()`
 /// picks up `--private-key`/`--sender` from the `forge script` CLI
@@ -42,6 +42,7 @@ contract DeployDemo is Script {
     uint256 constant DEMO_SIGNER_PK = uint256(keccak256("lazer-test-signer"));
     uint256 constant MAX_TIME_DRIFT_SECONDS = 60; // same as the repo's own tests
     uint256 constant SIGNER_EXPIRES_AT = 3000000000000000; // effectively never (same as tests)
+    uint256 constant PYTH_FEE_FUND = 1000 wei; // covers 1000 pushes at 1 wei each
 
     function run() external {
         vm.startBroadcast();
@@ -61,6 +62,9 @@ contract DeployDemo is Script {
         props[2] = 5; // Confidence
         props[3] = 12; // FeedUpdateTimestamp
         PythOracle pyth = new PythOracle(deployer, address(lazerProxy), MAX_TIME_DRIFT_SECONDS, props);
+
+        (bool ok,) = address(pyth).call{value: PYTH_FEE_FUND}("");
+        require(ok, "funding PythOracle failed");
 
         vm.stopBroadcast();
 
