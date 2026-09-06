@@ -67,7 +67,7 @@ async function retry<T>(fn: () => Promise<T>, attempts = 4, delayMs = 600): Prom
 const RUN = process.env.RUN_LIVE === '1';
 const RPC_URL = process.env.RPC_URL || 'https://mainnet.base.org';
 const ORACLE = (process.env.CHAINLINK_ORACLE_ADDRESS ||
-  '0xABb3930Ac4f558F207015C6Fc510e570cD516A33') as Address;
+  '0x1E4a892698BAcb395F61B5d42Db93264b300770f') as Address;
 const streams: StreamsConfig = {
   apiKey: process.env.DATA_STREAMS_API_KEY || '',
   apiSecret: process.env.DATA_STREAMS_API_SECRET || '',
