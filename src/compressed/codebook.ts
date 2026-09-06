@@ -8,13 +8,13 @@
  * UNITS: table values — and therefore the on-chain `spread0`/`spread1` fields they
  * decode into — are in **0.01-bps units** (100 = 1 bp), i.e. a fraction scaled by
  * 1e6. The table's maximum, 10000, is therefore **1%**, NOT 100%. This is the
- * canonical unit of the whole stack, not a compressed-lane quirk: `4cacec0`
- * migrated PythOracle and ChainlinkOracle ONTO it (`SPREAD_SCALE = 1e6`) precisely
- * because the codebook is consensus-critical and could not be rescaled, and
+ * canonical unit of the whole stack, not a compressed-lane quirk: PythOracle and
+ * ChainlinkOracle share it (`SPREAD_SCALE = 1e6`) — the codebook is
+ * consensus-critical and cannot be rescaled — and
  * `AnchoredPriceProvider` pins it in `ONE_SPREAD_UNIT_E18 = 1e12` (one unit = 1e12
  * on the 1e18 = 100% scale). Reading these as whole bps understates every spread
- * 100x, which quotes the LP inside the market — see the same warning already
- * written down in `scripts/10-pyth-push-once.ts`.
+ * 100x, which quotes the LP inside the market — see the same warning
+ * in `scripts/10-pyth-push-once.ts`.
  *
  * The table is NON-decreasing: strictly increasing up to index 251, then constant
  * 10000 for indices 251..255. Index 255 (0xFF) is reserved: a lane whose BOTH

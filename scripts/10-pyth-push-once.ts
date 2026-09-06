@@ -110,11 +110,10 @@ for (const feed of parsed.feeds) {
   // normalization mirror of LazerConsumer._normalize: price * 10^(exponent + 8),
   // spread0 = ceil(SPREAD_SCALE * conf / price) saturated at MAX_REAL_SPREAD.
   //
-  // SPREAD_SCALE is 1e6 (0.01-bps units), NOT 1e4. This mirror used to use 1e4 and cap at 1e4,
-  // i.e. whole bps — the pre-`4cacec0` convention — which understates the spread 100x and would
-  // disagree with any real readback. The cap is 65534 (type(uint16).max - 1), deliberately one
-  // below the 65535 stall sentinel so a saturated REAL spread can never be mistaken for "feed
-  // inactive".
+  // SPREAD_SCALE is 1e6 (0.01-bps units), NOT 1e4: a 1e4 (whole-bps) mirror would understate the
+  // spread 100x and disagree with any real readback. The cap is 65534 (type(uint16).max - 1),
+  // deliberately one below the 65535 stall sentinel so a saturated REAL spread can never be
+  // mistaken for "feed inactive".
   const SPREAD_SCALE = 1_000_000n;
   const MAX_REAL_SPREAD = 65_534n;
   const totalExpo = feed.exponent + 8;

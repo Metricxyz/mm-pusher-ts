@@ -78,15 +78,15 @@ describe('codebook', () => {
   });
 
   // Units anchor. The table is 0.01 bps (100 = 1 bp, 10000 = 1%), NOT whole bps — pinned in
-  // absolute numbers so a rename or a re-scaled table cannot quietly move the unit again. See
-  // `4cacec0` and AnchoredPriceProvider.ONE_SPREAD_UNIT_E18.
+  // absolute numbers so a rename or a re-scaled table cannot quietly move the unit. See
+  // AnchoredPriceProvider.ONE_SPREAD_UNIT_E18.
   it('table values are 0.01-bps units, not whole bps', () => {
     // a 10 bp intent = 1000 units, rounded UP by the codebook to 1008 = 10.08 bp
     expect(encodeSpread(1000)).toBe(184);
     expect(decodeSpreadIndex(184)).toBe(1008);
     expect(decodeSpreadIndex(encodeSpread(1000))).toBeGreaterThanOrEqual(1000);
-    // the pre-fix reading: a "10 bps" label landed at 12 units = 0.12 bp, ~83x too tight, which
-    // quotes the LP inside the market. This assertion is the regression guard, not a nicety.
+    // the whole-bps misreading: a "10 bps" label lands at 12 units = 0.12 bp, ~83x too tight,
+    // which quotes the LP inside the market. This assertion is the regression guard, not a nicety.
     expect(decodeSpreadIndex(encodeSpread(10))).toBe(12);
     // the ceiling is 1%, not 100%
     expect(CODEBOOK[251]).toBe(10_000);

@@ -5,12 +5,12 @@
  * Push path: the contract has NO push function selector — raw calldata is sent to the
  * contract address and lands in its fallback().
  *
- * Wire format (changed in `fdec917`): ONE leading zero byte, then N x 32-byte slot
+ * Wire format: ONE leading zero byte, then N x 32-byte slot
  * words — total length `1 + 32N`, so the payload after the prefix is a non-zero
  * multiple of 32. The prefix exists so a push can never be dispatched as a function
  * call: without it, a slot word whose top 4 bytes happened to equal an exposed
- * selector was routed into that function and the update was SILENTLY LOST while the
- * transaction still succeeded. Do not drop the prefix — an unprefixed push now
+ * selector would be routed into that function and the update SILENTLY LOST while the
+ * transaction still succeeded. Do not drop the prefix — an unprefixed push
  * reverts `BadCalldataLength`.
  *
  * The sender pushes into namespaceRemapping[sender], falling back to its own
