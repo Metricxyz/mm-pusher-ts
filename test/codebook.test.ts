@@ -15,8 +15,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CODEBOOK,
   decodeSpreadIndex,
-  EMPTY_SENTINEL_INDEX,
-  encodeSpreadBps,
+  STALL_SENTINEL_INDEX,
+  encodeSpread,
 } from '../src/compressed/codebook.js';
 
 const CANONICAL = fileURLToPath(
@@ -49,31 +49,46 @@ describe('codebook', () => {
 
   it('encode: exact hit returns the first matching index', () => {
     for (let i = 0; i <= 250; i++) {
-      expect(encodeSpreadBps(CODEBOOK[i])).toBeLessThanOrEqual(i);
-      expect(decodeSpreadIndex(encodeSpreadBps(CODEBOOK[i]))).toBe(CODEBOOK[i]);
+      expect(encodeSpread(CODEBOOK[i])).toBeLessThanOrEqual(i);
+      expect(decodeSpreadIndex(encodeSpread(CODEBOOK[i]))).toBe(CODEBOOK[i]);
     }
   });
 
   it('encode: rounds UP to the next entry, never understates', () => {
     // spreads between table entries must round UP:
-    for (const bps of [11, 13, 119, 5001, 9999]) {
-      const idx = encodeSpreadBps(bps);
-      expect(decodeSpreadIndex(idx)).toBeGreaterThanOrEqual(bps);
-      if (idx > 0) expect(decodeSpreadIndex(idx - 1)).toBeLessThan(bps);
+    for (const units of [11, 13, 119, 5001, 9999]) {
+      const idx = encodeSpread(units);
+      expect(decodeSpreadIndex(idx)).toBeGreaterThanOrEqual(units);
+      if (idx > 0) expect(decodeSpreadIndex(idx - 1)).toBeLessThan(units);
     }
   });
 
   it('encode: 10000 returns the FIRST 10000 entry (251), never the 0xFF sentinel', () => {
-    expect(encodeSpreadBps(10_000)).toBe(251);
-    for (let bps = 0; bps <= 10_000; bps += 7) {
-      expect(encodeSpreadBps(bps)).not.toBe(EMPTY_SENTINEL_INDEX);
+    expect(encodeSpread(10_000)).toBe(251);
+    for (let units = 0; units <= 10_000; units += 7) {
+      expect(encodeSpread(units)).not.toBe(STALL_SENTINEL_INDEX);
     }
-    expect(encodeSpreadBps(10_000)).not.toBe(255);
+    expect(encodeSpread(10_000)).not.toBe(255);
   });
 
   it('encode: rejects out-of-range', () => {
-    expect(() => encodeSpreadBps(-1)).toThrow(RangeError);
-    expect(() => encodeSpreadBps(10_001)).toThrow(RangeError);
-    expect(() => encodeSpreadBps(1.5)).toThrow(RangeError);
+    expect(() => encodeSpread(-1)).toThrow(RangeError);
+    expect(() => encodeSpread(10_001)).toThrow(RangeError);
+    expect(() => encodeSpread(1.5)).toThrow(RangeError);
+  });
+
+  // Units anchor. The table is 0.01 bps (100 = 1 bp, 10000 = 1%), NOT whole bps — pinned in
+  // absolute numbers so a rename or a re-scaled table cannot quietly move the unit again. See
+  // `4cacec0` and AnchoredPriceProvider.ONE_SPREAD_UNIT_E18.
+  it('table values are 0.01-bps units, not whole bps', () => {
+    // a 10 bp intent = 1000 units, rounded UP by the codebook to 1008 = 10.08 bp
+    expect(encodeSpread(1000)).toBe(184);
+    expect(decodeSpreadIndex(184)).toBe(1008);
+    expect(decodeSpreadIndex(encodeSpread(1000))).toBeGreaterThanOrEqual(1000);
+    // the pre-fix reading: a "10 bps" label landed at 12 units = 0.12 bp, ~83x too tight, which
+    // quotes the LP inside the market. This assertion is the regression guard, not a nicety.
+    expect(decodeSpreadIndex(encodeSpread(10))).toBe(12);
+    // the ceiling is 1%, not 100%
+    expect(CODEBOOK[251]).toBe(10_000);
   });
 });

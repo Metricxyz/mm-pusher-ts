@@ -52,14 +52,19 @@ npx tsx scripts/05-set-price-guard.ts     # min/max guard (creator key)
 npx tsx scripts/04-run-pusher.ts          # production loop — replace PriceSource with your data
 ```
 
-Three properties of the format you must internalize (script 03 demonstrates all of them):
+Four properties of the format you must internalize (script 03 demonstrates all of them):
 
 1. **The slot is overwritten whole** — all 4 positions are re-encoded every push; unused
-   positions are `'empty'` (the `0xFF/0xFF` sentinel; they read back as never-pushed).
+   positions are `'empty'` (the `0xFF/0xFF` stall sentinel; they read back as price 0, spreads
+   65535, timestamp 0 — never-pushed, and every provider halts on them).
 2. **Timestamps must strictly increase per slot** — an older word is _silently ignored_ (that is
    the replay protection). Run one pusher per slot; verify by readback when it matters.
 3. **Encoding quantizes** — U64x32 rounds prices down; the codebook rounds spreads UP to the
-   next table entry (10 000 bps encodes as index 251, never the 0xFF sentinel).
+   next table entry (10 000 units encodes as index 251, never the 0xFF sentinel).
+4. **Spreads are 0.01-bps units, not whole bps** — 100 = 1 bp, and the table's ceiling of
+   10 000 is **1%**, not 100%. This is the unit the whole stack shares (`SPREAD_SCALE = 1e6` on
+   the Pyth/Chainlink oracles, `ONE_SPREAD_UNIT_E18 = 1e12` in `AnchoredPriceProvider`). Passing
+   whole bps understates every spread 100x and quotes the LP inside the market.
 
 `updateBySignature` (script 06) is the relay variant: the creator signs the word offline, anyone
 submits it.

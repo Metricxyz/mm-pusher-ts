@@ -25,7 +25,7 @@
 import type { Address, Hex } from '../src/common/types.js';
 import { packSlotWord, type Lane } from '../src/compressed/slot.js';
 import { quantizeU64x32 } from '../src/compressed/u64x32.js';
-import { decodeSpreadIndex, encodeSpreadBps } from '../src/compressed/codebook.js';
+import { decodeSpreadIndex, encodeSpread } from '../src/compressed/codebook.js';
 import { feedIdOf } from '../src/compressed/feed-id.js';
 import { pushSlots, readOracleData } from '../src/compressed/oracle.js';
 import { envInt, envOr, requireEnv } from '../src/common/env.js';
@@ -41,14 +41,25 @@ const clients = await makeClients({
 // via allowPushers (script 02); otherwise the pusher's own address.
 const creator = envOr('CREATOR_ADDRESS', clients.wallet!.address) as Address;
 
-// ── 1. the prices this MM wants to publish (1e8-scaled integers + spreads in bps) ──
+// ── 1. the prices this MM wants to publish (1e8-scaled integers + spreads in 0.01-bps
+//       units: 100 = 1 bp, 10000 = 1%. These are NOT whole bps — see src/compressed/codebook.ts) ──
 const lanes: [Lane, Lane, Lane, Lane] = [
-  { price: 6543212345678n, spread0Bps: 10, spread1Bps: 25 }, // position 0, e.g. BTC/USD ~65432.12
-  { price: 350012345678n, spread0Bps: 15, spread1Bps: 30 }, //  position 1, e.g. ETH/USD ~3500.12
+  { price: 6543212345678n, spread0: 1000, spread1: 2500 }, // position 0, BTC/USD ~65432.12, 10/25 bp
+  { price: 350012345678n, spread0: 1500, spread1: 3000 }, //  position 1, ETH/USD ~3500.12, 15/30 bp
   'empty', //                                                    position 2 unused
   'empty', //                                                    position 3 unused
 ];
 const timestampMs = BigInt(Date.now());
+
+// Absolute, hand-checked expectations: what the CHAIN must report for the lanes above (the codebook
+// rounds UP to the next entry, so these sit just above the requested value — a spread is never
+// understated). Deliberately NOT derived from encodeSpread(): a readback that recomputes the
+// expectation with the same codec cannot catch a UNITS regression, which is exactly how the 100x
+// bps/0.01-bps mix-up survived here undetected.
+const EXPECTED = [
+  { spread0: 1008, spread1: 2578 }, // 10.08 bp / 25.78 bp
+  { spread0: 1528, spread1: 3028 }, // 15.28 bp / 30.28 bp
+];
 
 // ── 2. encode: U64x32 quantizes the price (round-down), the codebook rounds spreads UP ──
 const word = packSlotWord(lanes, timestampMs, slotIndex);
@@ -79,8 +90,18 @@ for (let pos = 0; pos < 4; pos++) {
     continue;
   }
   const wantPrice = quantizeU64x32(lane.price);
-  const wantS0 = decodeSpreadIndex(encodeSpreadBps(lane.spread0Bps));
-  const wantS1 = decodeSpreadIndex(encodeSpreadBps(lane.spread1Bps));
+  // Two independent expectations, both must hold: the round-trip through our own codec (catches a
+  // table drift) AND the absolute pin above (catches a units drift, which the round-trip cannot).
+  const wantS0 = decodeSpreadIndex(encodeSpread(lane.spread0));
+  const wantS1 = decodeSpreadIndex(encodeSpread(lane.spread1));
+  if (wantS0 !== EXPECTED[pos].spread0 || wantS1 !== EXPECTED[pos].spread1) {
+    console.error(`position ${pos}: codec disagrees with the absolute pin — spread units drifted`, {
+      codec: { wantS0, wantS1 },
+      pinned: EXPECTED[pos],
+    });
+    failed = true;
+    continue;
+  }
   const ok =
     data.price === wantPrice &&
     data.spread0 === wantS0 &&
@@ -95,7 +116,7 @@ for (let pos = 0; pos < 4; pos++) {
   } else {
     console.log(
       `position ${pos} verified: price ${data.price} (quantization error ${lane.price - wantPrice}), ` +
-        `spreads ${data.spread0}/${data.spread1} bps, ts ${data.timestampMs}`,
+        `spreads ${data.spread0}/${data.spread1} (0.01-bps), ts ${data.timestampMs}`,
     );
   }
 }

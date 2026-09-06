@@ -32,9 +32,10 @@
  */
 import type { Hex } from '../common/types.js';
 import { decodeU64x32, encodeU64x32 } from './u64x32.js';
-import { decodeSpreadIndex, EMPTY_SENTINEL_INDEX, encodeSpreadBps } from './codebook.js';
+import { decodeSpreadIndex, STALL_SENTINEL_INDEX, encodeSpread } from './codebook.js';
 
-export type Lane = { price: bigint; spread0Bps: number; spread1Bps: number } | 'empty';
+/** Spreads are in 0.01-bps units (100 = 1 bp, 10000 = 1%) — see `codebook.ts`, NOT whole bps. */
+export type Lane = { price: bigint; spread0: number; spread1: number } | 'empty';
 
 export interface UnpackedLane {
   empty: boolean;
@@ -42,12 +43,14 @@ export interface UnpackedLane {
   s0: number;
   s1: number;
   price: bigint;
-  spread0Bps: number;
-  spread1Bps: number;
+  spread0: number;
+  spread1: number;
 }
 
 const TS_MAX = (1n << 56n) - 1n;
-const SENTINEL = BigInt(EMPTY_SENTINEL_INDEX);
+const SENTINEL = BigInt(STALL_SENTINEL_INDEX);
+/** What getOracleData() reports for a 0xFF/0xFF lane — the value is NOT in the slot word. */
+const STALL_SPREAD = 65_535;
 
 export function packSlotWord(
   lanes: readonly [Lane, Lane, Lane, Lane],
@@ -67,8 +70,8 @@ export function packSlotWord(
       bits = (SENTINEL << 8n) | SENTINEL; // p = 0, s0 = s1 = 0xFF
     } else {
       const p = BigInt(encodeU64x32(lane.price));
-      const s0 = BigInt(encodeSpreadBps(lane.spread0Bps));
-      const s1 = BigInt(encodeSpreadBps(lane.spread1Bps));
+      const s0 = BigInt(encodeSpread(lane.spread0));
+      const s1 = BigInt(encodeSpread(lane.spread1));
       bits = (p << 16n) | (s0 << 8n) | s1;
     }
     word |= bits << BigInt(208 - 48 * i);
@@ -88,18 +91,20 @@ export function unpackSlotWord(word: Hex): {
     const pRaw = Number(bits >> 16n);
     const s0 = Number((bits >> 8n) & 0xffn);
     const s1 = Number(bits & 0xffn);
-    const empty = s0 === EMPTY_SENTINEL_INDEX && s1 === EMPTY_SENTINEL_INDEX;
+    const empty = s0 === STALL_SENTINEL_INDEX && s1 === STALL_SENTINEL_INDEX;
     lanes.push(
       empty
-        ? { empty, pRaw, s0, s1, price: 0n, spread0Bps: 10_000, spread1Bps: 10_000 }
+        ? // Mirror getOracleData: a 0xFF/0xFF lane reports the STALL sentinel, not the table
+          // value at index 255. Decoding it as 10000 (= 1%) would read as a live, wide feed.
+          { empty, pRaw, s0, s1, price: 0n, spread0: STALL_SPREAD, spread1: STALL_SPREAD }
         : {
             empty,
             pRaw,
             s0,
             s1,
             price: decodeU64x32(pRaw),
-            spread0Bps: decodeSpreadIndex(s0),
-            spread1Bps: decodeSpreadIndex(s1),
+            spread0: decodeSpreadIndex(s0),
+            spread1: decodeSpreadIndex(s1),
           },
     );
   }

@@ -48,8 +48,9 @@ class SyntheticRandomWalk implements PriceSource {
     this.p0 += drift();
     this.p1 += drift();
     return [
-      { price: this.p0, spread0Bps: 10, spread1Bps: 25 },
-      { price: this.p1, spread0Bps: 15, spread1Bps: 30 },
+      // 0.01-bps units: 1000 = 10 bp, 2500 = 25 bp (see src/compressed/codebook.ts)
+      { price: this.p0, spread0: 1000, spread1: 2500 },
+      { price: this.p1, spread0: 1500, spread1: 3000 },
       'empty',
       'empty',
     ];

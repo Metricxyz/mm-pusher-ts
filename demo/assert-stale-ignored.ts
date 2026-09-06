@@ -36,13 +36,13 @@ const clients = await makeClients({
 const creator = envOr('CREATOR_ADDRESS', clients.wallet!.address) as Address;
 
 const fresh: [Lane, Lane, Lane, Lane] = [
-  { price: 7000000000000n, spread0Bps: 10, spread1Bps: 10 },
+  { price: 7000000000000n, spread0: 1000, spread1: 1000 }, // 0.01-bps units: 1000 = 10 bp
   'empty',
   'empty',
   'empty',
 ];
 const stale: [Lane, Lane, Lane, Lane] = [
-  { price: 1n, spread0Bps: 0, spread1Bps: 0 },
+  { price: 1n, spread0: 0, spread1: 0 },
   'empty',
   'empty',
   'empty',

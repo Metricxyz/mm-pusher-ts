@@ -44,7 +44,7 @@ const clients = await makeClients({
 });
 
 const lanes: [Lane, Lane, Lane, Lane] = [
-  { price: 6600000000000n, spread0Bps: 20, spread1Bps: 20 },
+  { price: 6600000000000n, spread0: 2000, spread1: 2000 }, // 0.01-bps units: 2000 = 20 bp
   'empty',
   'empty',
   'empty',

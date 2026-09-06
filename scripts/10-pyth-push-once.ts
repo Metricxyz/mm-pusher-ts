@@ -136,7 +136,7 @@ for (const feed of parsed.feeds) {
     failed = true;
   } else {
     console.log(
-      `feed ${feed.feedId} verified: mid ${got.mid}, spread0 ${got.spread0} bps, ref ${got.refTimeSec}s`,
+      `feed ${feed.feedId} verified: mid ${got.mid}, spread0 ${got.spread0} (0.01-bps), ref ${got.refTimeSec}s`,
     );
   }
 }
