@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * Codebook256 spread table — TS mirror of contracts/oracles/utils/Codebook256.sol.
+ * Codebook256 spread table — TS mirror of Codebook256.sol (lib/smart-contracts-poc/contracts/oracles/utils/).
  * codebook.json is a committed copy of the canonical source
- * contracts/oracles/compressed/codebook/'spread [0 .. 10000].json'; a vitest guard
+ * lib/smart-contracts-poc/contracts/oracles/compressed/codebook/'spread [0 .. 10000].json';
+ * a vitest guard
  * asserts content equality, so the two cannot drift.
  *
  * UNITS: table values — and therefore the on-chain `spread0`/`spread1` fields they

@@ -1,0 +1,20 @@
+# gitleaks config (the CI gitleaks job picks it up automatically). Default rules stay ON; the
+# allowlist neutralizes known false positives of `generic-api-key`, each provably public:
+#   - any 40-hex Ethereum ADDRESS (a public identifier, never a credential);
+#   - anvil's universally-known deterministic dev-mnemonic private keys (accounts #0-#2),
+#     used only against a throwaway local anvil in demo/anvil-demo.sh.
+# The allowlist matches EXACT VALUES (regexTarget = secret), not paths: a real secret added
+# to any of these files is still caught.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Provably-public constants misflagged by generic-api-key"
+regexTarget = "secret"
+regexes = [
+  '''(?i)^0x[0-9a-f]{40}$''',
+  '''^0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80$''',
+  '''^0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d$''',
+  '''^0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a$''',
+]

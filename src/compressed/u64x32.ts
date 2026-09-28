@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * U64x32 pseudo-float codec — TS mirror of contracts/oracles/utils/U64x32.sol.
+ * U64x32 pseudo-float codec — TS mirror of lib/smart-contracts-poc/contracts/oracles/utils/U64x32.sol.
  * Packed u32 layout: [exponent:5][mantissa:27]; decoded value = mantissa << exponent.
  * Encoding rounds DOWN: the smallest exponent is chosen so the mantissa fits 27 bits,
- * and the bits shifted out are lost. See docs/u64x32.md.
+ * and the bits shifted out are lost. See lib/smart-contracts-poc/docs/u64x32.md.
  *
  * Purpose: give the off-chain scripts the EXACT same lossy quantization the
  * Solidity library applies on-chain, so a pusher can predict what a pushed

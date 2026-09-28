@@ -3,10 +3,10 @@ pragma solidity ^0.8.28;
 
 import {Script, console2} from "forge-std/Script.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
-import {LazerTestPayload} from "../../../test/utils/LazerTestPayload.sol";
+import {LazerTestPayload} from "smart-contracts-poc/test/utils/LazerTestPayload.sol";
 
-/// Regenerates the pinned vectors consumed by examples/mm-pusher-ts/test/*.test.ts.
-/// Run via examples/mm-pusher-ts/demo/regen-vectors.sh (repo root cwd). The constants
+/// Regenerates the pinned vectors consumed by test/*.test.ts.
+/// Run via demo/regen-vectors.sh (package root cwd). The constants
 /// below are arbitrary but FROZEN: changing any of them invalidates the committed pins.
 ///
 /// Purpose: this contract IS the source of truth the TS package's byte-
@@ -17,8 +17,8 @@ import {LazerTestPayload} from "../../../test/utils/LazerTestPayload.sol";
 /// is provable rather than assumed.
 ///
 /// What happens: builds the same Lazer envelope
-/// `LazerTestPayload.defaultUpdate(TS_MICROS)` produces elsewhere in this
-/// repo's own Solidity tests, and computes the two EIP-191
+/// `LazerTestPayload.defaultUpdate(TS_MICROS)` produces in the contracts
+/// repo's own Solidity tests (lib/smart-contracts-poc), and computes the two EIP-191
 /// (`toEthSignedMessageHash`) digests the compressed oracle's
 /// `allowPushers`/`updateBySignature` paths expect, over the SAME frozen
 /// (chainId, oracle, deadline/creator, pusher/word) constants

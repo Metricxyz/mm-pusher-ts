@@ -1,4 +1,8 @@
 node_modules
+lib
+out
+cache
+broadcast
 src/compressed/codebook.json
 test/vectors.json
 package-lock.json

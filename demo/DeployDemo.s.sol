@@ -5,8 +5,8 @@ import {Script, console2} from "forge-std/Script.sol";
 import {TransparentUpgradeableProxy} from "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
 import {PythLazer} from "pyth-lazer-sdk/PythLazer.sol";
 
-import {CompressedOracleV1} from "../../../contracts/oracles/compressed/CompressedOracle.sol";
-import {PythOracle} from "../../../contracts/oracles/providers/PythOracle.sol";
+import {CompressedOracleV1} from "smart-contracts-poc/contracts/oracles/compressed/CompressedOracle.sol";
+import {PythOracle} from "smart-contracts-poc/contracts/oracles/providers/PythOracle.sol";
 
 /// Local demo deploy for BOTH pusher lanes (anvil). NOT a production script.
 /// The PythLazer proxy owner MUST be the broadcasting EOA: vm.prank does not survive

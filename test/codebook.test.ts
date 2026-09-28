@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * Pins `src/compressed/codebook.ts` against two things: (1) the canonical
- * JSON source of truth under `contracts/oracles/compressed/codebook/`, so
+ * JSON source of truth under the contracts submodule's
+ * `lib/smart-contracts-poc/contracts/oracles/compressed/codebook/`, so
  * the committed `codebook.json` copy this package ships cannot silently
  * drift from the Solidity-side table, and (2) a set of hand-derived
  * boundary/rounding pins (shape, decode, encode-rounds-up, the 0xFF
@@ -21,7 +22,7 @@ import {
 
 const CANONICAL = fileURLToPath(
   new URL(
-    '../../../contracts/oracles/compressed/codebook/spread [0 .. 10000].json',
+    '../lib/smart-contracts-poc/contracts/oracles/compressed/codebook/spread [0 .. 10000].json',
     import.meta.url,
   ),
 );

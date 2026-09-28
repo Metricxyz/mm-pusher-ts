@@ -1,6 +1,8 @@
 # mm-pusher-ts — market-maker pusher skeleton
 
-A self-contained, copyable TypeScript skeleton for the two push paths of this repo's oracles:
+A self-contained, copyable TypeScript skeleton for the push paths of the Metric oracles
+([smart-contracts-poc](https://github.com/Metricxyz/smart-contracts-poc), pinned here as the
+`lib/smart-contracts-poc` submodule):
 
 - **Compressed lane** (`CompressedOracleV1`) — you are the _price source_: derive your
   registrationless feedIds, encode prices/spreads into 32-byte slot words, push them.
@@ -10,21 +12,26 @@ A self-contained, copyable TypeScript skeleton for the two push paths of this re
   DON-signed reports verbatim; the DON signature (checked via the VerifierProxy) is the anchor.
 
 Only runtime dependency: [ethers](https://docs.ethers.org). Node >= 22. Format references:
-[`docs/oracle-packet-structure.md`](../../docs/oracle-packet-structure.md),
-[`docs/u64x32.md`](../../docs/u64x32.md), [`docs/codebook.md`](../../docs/codebook.md),
-[`docs/slot-structure.md`](../../docs/slot-structure.md). Production addresses:
-[`DEPLOYMENTS.md`](../../DEPLOYMENTS.md).
+[`docs/oracle-packet-structure.md`](https://github.com/Metricxyz/smart-contracts-poc/blob/main/docs/oracle-packet-structure.md),
+[`docs/u64x32.md`](https://github.com/Metricxyz/smart-contracts-poc/blob/main/docs/u64x32.md), [`docs/codebook.md`](https://github.com/Metricxyz/smart-contracts-poc/blob/main/docs/codebook.md),
+[`docs/slot-structure.md`](https://github.com/Metricxyz/smart-contracts-poc/blob/main/docs/slot-structure.md). Production addresses:
+[`DEPLOYMENTS.md`](https://github.com/Metricxyz/smart-contracts-poc/blob/main/DEPLOYMENTS.md).
 
 ## Quickstart (offline, no keys, no token)
 
 ```bash
+git submodule update --init --recursive   # contracts the demo deploys + the canonical codebook
 npm ci
-npm test        # unit vectors pinned against this repo's Solidity
+npm test        # unit vectors pinned against the contracts repo's Solidity
 npm run demo    # anvil: deploys both oracles locally, runs every scenario, verifies readbacks
 ```
 
 The demo needs [Foundry](https://book.getfoundry.sh/) (anvil + forge). It is the rehearsal for
 everything below — if `npm run demo` passes, your toolchain and the encoding are correct.
+
+The contracts are pinned by the submodule commit. To move to a newer contracts release, check out
+the new commit in `lib/smart-contracts-poc` (then `git submodule update --init --recursive` inside
+it), re-run `npm test && npm run demo`, and commit the new pin.
 
 ## Layout
 
@@ -38,6 +45,8 @@ everything below — if `npm run demo` passes, your toolchain and the encoding a
 | `scripts/1x-*.ts` | pyth lane: push-once (file/HTTPS), WS relay loop                               |
 | `scripts/2x-*.ts` | chainlink lane: push-once (REST), WS relay loop                                |
 | `demo/`           | anvil demo, local deploy script, pinned-vector generator                       |
+| `skills/`         | agent skills: `setup-compressed-pusher`, `setup-pyth-relayer`                  |
+| `lib/`            | `smart-contracts-poc` submodule — the oracle contracts, pinned                 |
 
 ## Compressed lane (publish your own prices)
 
@@ -127,4 +136,5 @@ full 32-byte Data Streams id.
 
 ## License
 
-MIT (like all example code in this repo) — see the root `README.md` License section.
+MIT. The contracts under `lib/smart-contracts-poc` carry their own licenses (see that repo's
+`README.md` License section).

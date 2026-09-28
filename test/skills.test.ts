@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * Guards the repo's agent-facing `skills/` directory (a sibling of this
- * package, not code inside it): asserts the expected 3 skill folders exist
- * and that every backtick-quoted repo-relative path referenced in each
- * SKILL.md's body actually exists on disk. This is a documentation-integrity
+ * Guards the repo's agent-facing `skills/` directory: asserts the expected
+ * 2 skill folders exist and that every backtick-quoted repo-relative path
+ * referenced in each SKILL.md's body actually exists on disk (paths into the
+ * contracts repo go through the `lib/smart-contracts-poc` submodule, so an
+ * uninitialized submodule fails here loudly). This is a documentation-integrity
  * guard, not a wire-format test — it has no client-library dependency and
  * is unaffected by the ethers v6 migration.
  */
@@ -12,20 +13,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKILLS_DIR = join(REPO_ROOT, 'skills');
-// backtick-quoted repo-relative paths, e.g. `docs/anchored-price-provider-quickstart.md`
-const PATH_RE = /`((?:contracts|docs|script|examples|skills|test)\/[^`\s]+)`/g;
+// backtick-quoted repo-relative paths, e.g. `lib/smart-contracts-poc/docs/u64x32.md`
+const PATH_RE = /`((?:lib|src|scripts|demo|test|skills)\/[^`\s]+)`/g;
 
 describe('agent skills', () => {
   const names = readdirSync(SKILLS_DIR);
 
   it('expected skills exist', () => {
-    expect(names.sort()).toEqual([
-      'create-provider',
-      'setup-compressed-pusher',
-      'setup-pyth-relayer',
-    ]);
+    expect(names.sort()).toEqual(['setup-compressed-pusher', 'setup-pyth-relayer']);
   });
 
   for (const name of readdirSync(SKILLS_DIR)) {

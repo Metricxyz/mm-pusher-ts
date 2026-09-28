@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          # lib/smart-contracts-poc is a private repo; the default GITHUB_TOKEN can only read this
+          # one. CONTRACTS_REPO_TOKEN: a fine-grained token with contents:read on
+          # Metricxyz/smart-contracts-poc.
+          token: ${{ secrets.CONTRACTS_REPO_TOKEN }}
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          # Same pin as the contracts repo's CI — bump both together.
+          version: v1.7.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run fmt:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: node ci/check-doc-addresses.mjs
+      - run: npm run demo
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo

@@ -26,10 +26,9 @@
 # `npx tsx` processes.
 #
 # Place in the package: `npm run demo` runs exactly this file; it is the
-# non-negotiable green-twice gate for any change under examples/mm-pusher-ts.
+# non-negotiable green-twice gate for any change in this repo.
 set -euo pipefail
-cd "$(dirname "$0")/.."             # examples/mm-pusher-ts
-REPO_ROOT="$(cd ../.. && pwd)"
+cd "$(dirname "$0")/.."             # package root
 
 PORT="${ANVIL_PORT:-8570}"
 export RPC_URL="http://127.0.0.1:${PORT}"
@@ -50,7 +49,7 @@ for _ in $(seq 1 50); do
 done
 
 echo "── deploying both lanes"
-ADDR_JSON=$(cd "${REPO_ROOT}" && forge script examples/mm-pusher-ts/demo/DeployDemo.s.sol \
+ADDR_JSON=$(forge script demo/DeployDemo.s.sol \
   --rpc-url "${RPC_URL}" --broadcast --private-key "${DEPLOY_KEY}" -vv | grep -o '{"compressedOracle".*}')
 echo "${ADDR_JSON}"
 COMPRESSED_ORACLE_ADDRESS=$(node -e "console.log(JSON.parse(process.argv[1]).compressedOracle)" "${ADDR_JSON}")

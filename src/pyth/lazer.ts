@@ -43,7 +43,7 @@ import type { Hex } from '../common/types.js';
 
 export const LAZER_MAGIC = 0x93c7d375;
 export const EVM_ENVELOPE_MAGIC = 706910618; // 0x2a22999a
-/** Same derivation as test/utils/LazerTestPayload.sol: keccak256("lazer-test-signer"). */
+/** Same derivation as lib/smart-contracts-poc/test/utils/LazerTestPayload.sol: keccak256("lazer-test-signer"). */
 export const DEMO_SIGNER_PRIVATE_KEY: Hex = keccak256(toUtf8Bytes('lazer-test-signer')) as Hex;
 
 export interface LazerFeed {
