@@ -33,7 +33,7 @@
  * paths / feed ids from their own env reads.
  *
  * Place in the package: `DEMO_SIGNER_PRIVATE_KEY` here matches the trusted
- * signer `demo/DeployDemo.s.sol` registers on the local `PythLazer` proxy —
+ * signer `demo/deploy-demo.ts` registers on the local `PythLazer` proxy —
  * changing one without the other breaks `npm run demo`. Consumed by
  * `demo/build-demo-update.ts` (build+sign) and `src/pyth/oracle.ts` /
  * `scripts/10-11-*.ts` (parse, to recover the feed-id list from a payload).
@@ -43,7 +43,7 @@ import type { Hex } from '../common/types.js';
 
 export const LAZER_MAGIC = 0x93c7d375;
 export const EVM_ENVELOPE_MAGIC = 706910618; // 0x2a22999a
-/** Same derivation as lib/smart-contracts-poc/test/utils/LazerTestPayload.sol: keccak256("lazer-test-signer"). */
+/** Same derivation as the contracts' test helper LazerTestPayload.sol: keccak256("lazer-test-signer"). */
 export const DEMO_SIGNER_PRIVATE_KEY: Hex = keccak256(toUtf8Bytes('lazer-test-signer')) as Hex;
 
 export interface LazerFeed {

@@ -8,15 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          # lib/smart-contracts-poc is a private repo; the default GITHUB_TOKEN can only read this
-          # one. CONTRACTS_REPO_TOKEN: a fine-grained token with contents:read on
-          # Metricxyz/smart-contracts-poc.
-          token: ${{ secrets.CONTRACTS_REPO_TOKEN }}
+      # anvil + cast for the offline demo (nothing is compiled here — the demo deploys the vendored
+      # bytecode in demo/artifacts/).
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          # Same pin as the contracts repo's CI — bump both together.
           version: v1.7.1
       - uses: actions/setup-node@v4
         with:

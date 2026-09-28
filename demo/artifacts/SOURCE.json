@@ -1,0 +1,46 @@
+{
+  "contractsCommit": "831c02b3ae12f951546bda61c827f7692a55ca44",
+  "compiler": {
+    "solc": "0.8.33+commit.64118f21",
+    "evmVersion": "prague",
+    "viaIR": true,
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    }
+  },
+  "artifacts": {
+    "CompressedOracleV1": {
+      "sourceName": "contracts/oracles/compressed/CompressedOracle.sol",
+      "license": "BUSL-1.1",
+      "sourceLicenses": [
+        "BUSL-1.1",
+        "MIT"
+      ]
+    },
+    "PythOracle": {
+      "sourceName": "contracts/oracles/providers/PythOracle.sol",
+      "license": "MIT",
+      "sourceLicenses": [
+        "BUSL-1.1",
+        "MIT",
+        "UNLICENSED"
+      ]
+    },
+    "PythLazer": {
+      "sourceName": "lib/pyth-crosschain/lazer/contracts/evm/src/PythLazer.sol",
+      "license": "UNLICENSED",
+      "sourceLicenses": [
+        "MIT",
+        "UNLICENSED"
+      ]
+    },
+    "TransparentUpgradeableProxy": {
+      "sourceName": "lib/openzeppelin-contracts/contracts/proxy/transparent/TransparentUpgradeableProxy.sol",
+      "license": "MIT",
+      "sourceLicenses": [
+        "MIT"
+      ]
+    }
+  }
+}

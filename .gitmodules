@@ -1,3 +1,0 @@
-[submodule "lib/smart-contracts-poc"]
-	path = lib/smart-contracts-poc
-	url = ../smart-contracts-poc.git

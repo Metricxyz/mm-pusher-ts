@@ -6,21 +6,23 @@ Pyth Lazer and Chainlink Data Streams relay lanes. `README.md` is the canonical 
 ## Layout
 
 - `src/` — encoding libs and per-lane oracle wrappers; `scripts/` — the numbered lane scripts
-  (`0x` compressed, `1x` pyth, `2x` chainlink); `demo/` — the offline anvil demo, its Foundry
-  deploy script and the pinned-vector generator; `test/` — vitest suites.
-- `lib/smart-contracts-poc` — the oracle contracts as a pinned git submodule. The demo deploys
-  them, `test/codebook.test.ts` checks the committed codebook copy against them, and
-  `ci/check-doc-addresses.mjs` reads their retired-address registry. Run
-  `git submodule update --init --recursive` after cloning.
+  (`0x` compressed, `1x` pyth, `2x` chainlink); `demo/` — the offline anvil demo and its deploy
+  script; `test/` — vitest suites.
+- Self-contained by design: nothing at build, test or demo time reads another repository. What
+  the package needs from the oracle contracts is committed as verbatim copies, all pinned to the
+  contracts commit in `demo/artifacts/SOURCE.json`: `demo/artifacts/*.json` (bytecode the demo
+  deploys), `src/compressed/codebook.json`, `docs/*.md` (format specs) and
+  `ci/retired-addresses.json`. Change them only with `tools/sync-contracts.mjs`, never by hand;
+  `test/vectors.json` is frozen (generated from the contracts' Solidity, never hand-edited).
 - `skills/` — agent skills (`setup-compressed-pusher`, `setup-pyth-relayer`). Repo-relative paths
   inside a SKILL.md must be backtick-quoted — `test/skills.test.ts` checks they exist.
 
 ## Commands
 
 - `npm ci && npm run fmt:check && npm run typecheck && npm test && npm run demo` — the full gate
-  (the demo needs Foundry's anvil + forge). Also `node ci/check-doc-addresses.mjs`.
-- `npm run vectors:regen` — regenerate `test/vectors.json` from the contracts' Solidity; never
-  hand-edit it.
+  (the demo needs Foundry's anvil). Also `node ci/check-doc-addresses.mjs`.
+- `CONTRACTS_DIR=<built contracts checkout> npm run sync:contracts [-- --check]` — refresh (or
+  drift-check) the vendored copies; follow with the full gate and commit the result together.
 
 ## Conventions
 
@@ -32,5 +34,4 @@ Pyth Lazer and Chainlink Data Streams relay lanes. `README.md` is the canonical 
 
 When asked to publish MM prices into the compressed oracle, follow
 `skills/setup-compressed-pusher/SKILL.md`. When asked to relay Pyth Lazer updates, follow
-`skills/setup-pyth-relayer/SKILL.md`. Creating a price provider is the `create-provider` skill in
-smart-contracts-poc.
+`skills/setup-pyth-relayer/SKILL.md`.

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * Codebook256 spread table — TS mirror of Codebook256.sol (lib/smart-contracts-poc/contracts/oracles/utils/).
- * codebook.json is a committed copy of the canonical source
- * lib/smart-contracts-poc/contracts/oracles/compressed/codebook/'spread [0 .. 10000].json';
- * a vitest guard
- * asserts content equality, so the two cannot drift.
+ * Codebook256 spread table — TS mirror of the contracts' Codebook256.sol.
+ * codebook.json is a verbatim copy of the contracts' canonical source
+ * contracts/oracles/compressed/codebook/'spread [0 .. 10000].json', refreshed only by
+ * tools/sync-contracts.mjs (whose --check reports drift against a contracts checkout).
  *
  * UNITS: table values — and therefore the on-chain `spread0`/`spread1` fields they
  * decode into — are in **0.01-bps units** (100 = 1 bp), i.e. a fraction scaled by

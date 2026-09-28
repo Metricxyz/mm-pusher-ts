@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * DEMO ONLY: builds and signs a synthetic Lazer update with the demo signer key
- * (the same key DeployDemo.s.sol registers as trusted). Production updates come
+ * (the same key demo/deploy-demo.ts registers as trusted). Production updates come
  * signed from the Pyth Lazer service — never from local code.
  *
  * Purpose: manufacture a self-signed Lazer envelope so `npm run demo` can
@@ -12,7 +12,7 @@
  * What happens: builds one synthetic feed per id in `LAZER_FEED_IDS` (price
  * 2000.0, 2100.0, ... at exponent -8), packs+signs them into an envelope
  * with `DEMO_SIGNER_PRIVATE_KEY` (matching the trusted signer
- * `DeployDemo.s.sol` registers on the local `PythLazer` proxy), and writes
+ * `demo/deploy-demo.ts` registers on the local `PythLazer` proxy), and writes
  * the hex envelope (plus a trailing newline) to `LAZER_UPDATE_FILE`.
  *
  * Env: LAZER_UPDATE_FILE (output path), LAZER_FEED_IDS (default "1,2")

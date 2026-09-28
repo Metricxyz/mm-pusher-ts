@@ -2,9 +2,7 @@
 /**
  * Guards the repo's agent-facing `skills/` directory: asserts the expected
  * 2 skill folders exist and that every backtick-quoted repo-relative path
- * referenced in each SKILL.md's body actually exists on disk (paths into the
- * contracts repo go through the `lib/smart-contracts-poc` submodule, so an
- * uninitialized submodule fails here loudly). This is a documentation-integrity
+ * referenced in each SKILL.md's body actually exists on disk. This is a documentation-integrity
  * guard, not a wire-format test — it has no client-library dependency and
  * is unaffected by the ethers v6 migration.
  */
@@ -15,8 +13,8 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKILLS_DIR = join(REPO_ROOT, 'skills');
-// backtick-quoted repo-relative paths, e.g. `lib/smart-contracts-poc/docs/u64x32.md`
-const PATH_RE = /`((?:lib|src|scripts|demo|test|skills)\/[^`\s]+)`/g;
+// backtick-quoted repo-relative paths, e.g. `docs/u64x32.md`
+const PATH_RE = /`((?:ci|docs|src|scripts|demo|test|skills|tools)\/[^`\s]+)`/g;
 
 describe('agent skills', () => {
   const names = readdirSync(SKILLS_DIR);

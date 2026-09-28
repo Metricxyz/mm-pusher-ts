@@ -1,8 +1,8 @@
 node_modules
-lib
-out
-cache
-broadcast
 src/compressed/codebook.json
 test/vectors.json
 package-lock.json
+# verbatim copies from the oracle contracts (tools/sync-contracts.mjs); never reformat
+demo/artifacts
+ci/retired-addresses.json
+docs

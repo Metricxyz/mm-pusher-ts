@@ -11,7 +11,8 @@
 # demo` is this file; a green run is the acceptance bar for any change here.
 #
 # What happens: starts a throwaway anvil node on ANVIL_PORT (default 8570),
-# deploys both oracles via DeployDemo.s.sol, exports the deployed addresses,
+# deploys both oracles from the vendored bytecode via demo/deploy-demo.ts,
+# exports the deployed addresses,
 # then drives the compressed lane (derive -> delegate -> push-once ->
 # stale-ignore negative case -> bounded production loop -> price guard ->
 # signed-update relay) followed by the pyth lane (build a demo-signed Lazer
@@ -49,8 +50,7 @@ for _ in $(seq 1 50); do
 done
 
 echo "── deploying both lanes"
-ADDR_JSON=$(forge script demo/DeployDemo.s.sol \
-  --rpc-url "${RPC_URL}" --broadcast --private-key "${DEPLOY_KEY}" -vv | grep -o '{"compressedOracle".*}')
+ADDR_JSON=$(DEPLOY_PRIVATE_KEY="${DEPLOY_KEY}" npx tsx demo/deploy-demo.ts)
 echo "${ADDR_JSON}"
 COMPRESSED_ORACLE_ADDRESS=$(node -e "console.log(JSON.parse(process.argv[1]).compressedOracle)" "${ADDR_JSON}")
 export COMPRESSED_ORACLE_ADDRESS

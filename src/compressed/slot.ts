@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * 32-byte slot word codec for CompressedOracleV1 — see lib/smart-contracts-poc/docs/oracle-packet-structure.md.
+ * 32-byte slot word codec for CompressedOracleV1 — see docs/oracle-packet-structure.md.
  * Layout: [lane0:48b][lane1:48b][lane2:48b][lane3:48b][timestampMs:56b][slotId:8b],
  * lane = (u64x32 price:32b | spread0 index:8b | spread1 index:8b).
  *

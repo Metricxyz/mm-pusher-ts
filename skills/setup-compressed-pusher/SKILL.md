@@ -6,12 +6,8 @@ description: Stand up a market-maker pusher that publishes its own prices into C
 # Set up a compressed-lane pusher
 
 You are standing up the own-price push path on this repo (`mm-pusher-ts`). Its `README.md` is
-the canonical walkthrough; format references live in the contracts submodule:
-`lib/smart-contracts-poc/docs/oracle-packet-structure.md`, `lib/smart-contracts-poc/docs/u64x32.md`,
-`lib/smart-contracts-poc/docs/codebook.md`, `lib/smart-contracts-poc/docs/slot-structure.md`.
-
-Background reading: `lib/smart-contracts-poc/docs/mm-operations-guide.md` — how a market maker launches and operates a
-metric pool (the compressed lane, operations, and risks in context).
+the canonical walkthrough; format references: `docs/oracle-packet-structure.md`, `docs/u64x32.md`,
+`docs/codebook.md`, `docs/slot-structure.md`.
 
 ## Guardrails
 
@@ -33,13 +29,13 @@ metric pool (the compressed lane, operations, and risks in context).
 
 ## Steps
 
-1. Prerequisites: Node ≥ 22, Foundry (for the demo), `git submodule update --init --recursive`, `npm ci`.
+1. Prerequisites: Node ≥ 22, Foundry (for the demo), `npm ci`.
 2. Offline rehearsal: `npm run demo` — both lanes must pass locally.
-3. Configure `.env`: `RPC_URL`, `COMPRESSED_ORACLE_ADDRESS` (from `lib/smart-contracts-poc/DEPLOYMENTS.md` — deployed on
+3. Configure `.env`: `RPC_URL`, `COMPRESSED_ORACLE_ADDRESS` (canonical value in `.env.example` — deployed on
    all ten production chains), `PUSHER_PRIVATE_KEY`, `CREATOR_PRIVATE_KEY`, `SLOT_INDEX`.
 4. Derive feedIds: `npx tsx scripts/01-derive-feed-id.ts` (cross-checks on-chain). There is no
    registration step — a feed exists once its first update lands. Give the position feedIds to
-   whoever creates the provider (see the `create-provider` skill in smart-contracts-poc).
+   whoever creates the provider (provider creation is done on the contracts side).
 5. OPTIONAL delegation (cold creator / hot pusher split): `npx tsx scripts/02-authorize-pusher.ts`.
    Skip it and a key simply pushes into its own namespace.
 6. Revocation: the creator can revoke a delegated (e.g. compromised) pusher key at any time with

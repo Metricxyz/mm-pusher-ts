@@ -8,9 +8,6 @@ description: Stand up a relay that forwards Pyth-Lazer-signed price updates into
 You are standing up the relay path on this repo (`mm-pusher-ts`; see its `README.md`). The relayer NEVER signs price data — the Lazer signature is
 the only trust anchor and anyone may push a genuine envelope.
 
-Background reading: `lib/smart-contracts-poc/docs/mm-operations-guide.md` — how a market maker launches and operates a
-metric pool (the Pyth relay lane, operations, and risks in context).
-
 ## Guardrails
 
 - Secrets (keys, the Lazer access token) only via env; never echo them.
@@ -30,10 +27,10 @@ metric pool (the Pyth relay lane, operations, and risks in context).
 
 ## Steps
 
-1. Prerequisites: Node ≥ 22, `git submodule update --init --recursive`, `npm ci`, a Lazer access token (issued
+1. Prerequisites: Node ≥ 22, `npm ci`, a Lazer access token (issued
    by Pyth), the Lazer uint32 feed ids to relay.
 2. Offline rehearsal: `npm run demo`.
-3. Configure `.env`: `RPC_URL`, `PYTH_ORACLE_ADDRESS` (from `lib/smart-contracts-poc/DEPLOYMENTS.md` — every chain except
+3. Configure `.env`: `RPC_URL`, `PYTH_ORACLE_ADDRESS` (canonical value in `.env.example` — every chain except
    avalanche), `PUSHER_PRIVATE_KEY`, `LAZER_WS_URL`, `LAZER_HTTP_URL`, `LAZER_ACCESS_TOKEN`,
    `LAZER_FEED_IDS`.
 4. One-shot relay + verification: `npx tsx scripts/10-pyth-push-once.ts` (HTTPS mode). Non-zero
