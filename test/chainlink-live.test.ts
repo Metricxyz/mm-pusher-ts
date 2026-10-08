@@ -14,7 +14,7 @@
  *
  * What it proves without spending gas:
  *   1. the deployed oracle is reachable and is the Data Streams oracle (kind/version),
- *      wired to a non-zero VerifierProxy;
+ *      with a non-zero VerifierProxy routed under the tag the relay uses (TAG_V050);
  *   2. the Data Streams HMAC auth works (feed list is non-empty);
  *   3. a real v3 (0x0003…) report fetches, decodes, and matches its feed id;
  *   4. the gated from-less `price()` read path works against the live contract
@@ -35,7 +35,7 @@ import {
   listFeeds,
   type StreamsConfig,
 } from '../src/chainlink/streams.js';
-import { buildUpdateCalldata, readChainlinkPrice } from '../src/chainlink/oracle.js';
+import { TAG_V050, buildUpdateCalldata, readChainlinkPrice } from '../src/chainlink/oracle.js';
 import { makeClients } from '../src/common/clients.js';
 import type { Address, Hex } from '../src/common/types.js';
 
@@ -67,7 +67,7 @@ async function retry<T>(fn: () => Promise<T>, attempts = 4, delayMs = 600): Prom
 const RUN = process.env.RUN_LIVE === '1';
 const RPC_URL = process.env.RPC_URL || 'https://mainnet.base.org';
 const ORACLE = (process.env.CHAINLINK_ORACLE_ADDRESS ||
-  '0x810A649974f21bB6D3b2E781597EdBDAabe82228') as Address;
+  '0xE8881E76b3E22c7eA6643E63208C2f4fe6A25548') as Address;
 const streams: StreamsConfig = {
   apiKey: process.env.DATA_STREAMS_API_KEY || '',
   apiSecret: process.env.DATA_STREAMS_API_SECRET || '',
@@ -79,7 +79,7 @@ const haveCreds = streams.apiKey !== '' && streams.apiSecret !== '';
 const ORACLE_ABI = [
   'function kind() view returns (string)',
   'function version() view returns (string)',
-  'function verifierProxy() view returns (address)',
+  'function verifierByTag(uint8 tag) view returns (address proxy, bool supportsView)',
 ];
 
 describe.skipIf(!RUN)('chainlink live — deployed oracle + Data Streams', () => {
@@ -92,9 +92,8 @@ describe.skipIf(!RUN)('chainlink live — deployed oracle + Data Streams', () =>
     const oracle = new Contract(ORACLE, ORACLE_ABI, provider);
     expect(await retry(() => oracle.kind())).toBe('chainlink-datastreams');
     expect(String(await retry(() => oracle.version()))).toMatch(/^\d+\.\d+\.\d+/);
-    expect(String(await retry(() => oracle.verifierProxy())).toLowerCase()).not.toBe(
-      '0x0000000000000000000000000000000000000000',
-    );
+    const [proxy] = await retry(() => oracle.verifierByTag(TAG_V050));
+    expect(String(proxy).toLowerCase()).not.toBe('0x0000000000000000000000000000000000000000');
   });
 
   it.skipIf(!haveCreds)('Data Streams auth works (feed list is non-empty)', async () => {

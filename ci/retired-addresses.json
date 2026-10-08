@@ -13,9 +13,12 @@
   "canonical": {
     "0x050502eE4Da0eE2a9D44eE6046310F9f1532aCF2": "priceProviderFactory",
     "0xE844701934D9C6085B292e428F41b911cC0b3872": "compressedOracle",
-    "0x810A649974f21bB6D3b2E781597EdBDAabe82228": "dataStreamsOracle",
+    "0xE8881E76b3E22c7eA6643E63208C2f4fe6A25548": "dataStreamsOracle",
     "0xb0eAE19259500Ac4Ca59b9a5cb8cDB2Da8076F0A": "anchoredProviderFactory",
-    "0x30a88bf894D1b806125a23ebf23D715496fD7102": "pythOracle"
+    "0x30a88bf894D1b806125a23ebf23D715496fD7102": "pythOracle",
+    "0x448d67117763B8ED3aa2af2b864fAeE83E88efB5": "multiplierOracle",
+    "0x742D96a54aA7eFeabD83764E2C268D819aA5D6ac": "b20AssetParams",
+    "0x9CF02a44280827cf145f65c4A03B0a0DF0c24D01": "robinhoodStockTokenParams"
   },
   "retired": {
     "0x096e37d4b9Da3D6cF506c1687e456E85bF77649A": [
@@ -89,6 +92,9 @@
     ],
     "0x7DB0c9076150f04C24A88A9ab7211bfa94061eb8": [
       "anchoredProviderFactory"
+    ],
+    "0x810A649974f21bB6D3b2E781597EdBDAabe82228": [
+      "dataStreamsOracle"
     ],
     "0x83D6589B3512d839247a26eC1aBc425Cf2B72B54": [
       "dataStreamsOracle"
