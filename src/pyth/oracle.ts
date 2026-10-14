@@ -33,11 +33,9 @@
  * the raw return bytes; a `FeedNotFound` revert is caught and mapped to
  * `null` via `findRevertData`'s selector match, everything else rethrows.
  *
- * ethers-specific note: `spread1` is uint16 on the wire; ethers decodes ALL
- * ABI int/uint widths as `bigint` (there is no automatic narrowing to
- * `number` for small widths), so `readPythPrice` explicitly `Number()`-
- * narrows it to match the return type callers (scripts/10, scripts/11)
- * already expect.
+ * Note: `spread1` is uint16 on the wire; ethers decodes ALL ABI int/uint
+ * widths as `bigint`, so `readPythPrice` `Number()`-narrows it (script 10
+ * compares it against `0xffff`).
  *
  * Inputs/outputs/env: every exported function takes `Clients` (or, for pure
  * reads, a `Provider`) plus the oracle address and function-specific
@@ -117,8 +115,7 @@ export async function readPythPrice(
     return {
       mid: mid as bigint,
       spread0: spread as bigint,
-      // uint16 on the wire: ethers decodes as bigint, narrow to number to match
-      // the <=48-bit behavior the callers of this function expect.
+      // uint16 on the wire: ethers decodes as bigint; narrow to number (see header note).
       spread1: Number(spread1),
       refTimeSec: refTime as bigint,
     };

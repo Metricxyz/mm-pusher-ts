@@ -5,9 +5,7 @@
  * are pinned, not just the round-trip), plus a round-trip test through
  * realistic multi-lane data (including the 0xFF stall sentinel and the
  * 10000-unit/index-251 spread boundary, 10000 units = 1%) and out-of-range rejection for
- * timestamp/slotId. No client-library dependency — `packSlotWord`/
- * `unpackSlotWord` are pure bigint bit-twiddling, unaffected by the ethers
- * v6 migration.
+ * timestamp/slotId.
  */
 import { describe, expect, it } from 'vitest';
 import { quantizeU64x32 } from '../src/compressed/u64x32.js';

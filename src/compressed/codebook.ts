@@ -41,9 +41,7 @@
  * table or the sentinel value directly (e.g. `slot.ts`'s empty-lane packing).
  * No env vars, no network I/O — purely local table lookups.
  *
- * Place in the package: no client/RPC/ABI dependency, unaffected by the
- * ethers v6 client-library migration (header doc expanded here only);
- * consumed by `slot.ts` for lane packing/unpacking and directly by scripts
+ * Place in the package: no client/RPC/ABI dependency; consumed by `slot.ts` for lane packing/unpacking and directly by scripts
  * that display or validate spreads (e.g. `scripts/03-push-once.ts`).
  */
 import table from './codebook.json';

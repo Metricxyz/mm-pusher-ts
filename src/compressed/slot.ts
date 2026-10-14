@@ -6,8 +6,9 @@
  *
  * THE SLOT IS OVERWRITTEN WHOLE on every push: callers must supply all four lanes
  * every time, using 'empty' for unused positions. An 'empty' lane packs s0=s1=0xFF —
- * the contract's stall sentinel: getOracleData() reports such a lane as stalled/
- * never-pushed (price 0, spreads 0xFFFF, timestamp 0), which every consumer rejects.
+ * the contract's stall sentinel: getOracleData() reports such a lane as stalled
+ * (price 0, spreads 0xFFFF, timestamp 0), which every consumer rejects. (A
+ * never-pushed slot is a different state: it reads as all zeros.)
  *
  * Purpose: this is the ONE encoder that produces the raw calldata word the
  * compressed oracle's `fallback()` accepts — there is no Solidity function

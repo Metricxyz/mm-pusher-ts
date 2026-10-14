@@ -24,9 +24,10 @@
  *      keccak256(abi.encode(chainid, oracle, creator, slotWord))             (signed by the CREATOR)
  *
  * Purpose: give scripts a typed, ethers-native surface (reads via a
- * `Provider`, writes via a `Wallet`) over the 9 functions of
- * `CompressedOracleV1`'s Solidity ABI, plus the two off-chain digest/signing
- * helpers the delegation and signed-update flows need.
+ * `Provider`, writes via a `Wallet`) over `CompressedOracleV1`'s Solidity ABI
+ * (the 9 functions in `COMPRESSED_ORACLE_ABI`; `removePushers`/`revokePusher`
+ * have no wrapper here — call them directly), plus the three off-chain
+ * digest/signing helpers the delegation and signed-update flows need.
  *
  * What happens inside: `COMPRESSED_ORACLE_ABI` is a plain array of
  * human-readable Solidity signatures — ethers' `Contract`/`Interface` parse
@@ -42,10 +43,9 @@
  * NOTE on number vs. bigint: ethers v6 decodes every ABI int/uint width
  * (uint16 included) as `bigint` — there is no automatic narrowing to plain
  * `number` for small widths. `readOracleData` explicitly `Number()`-narrows
- * the two uint16 spread fields so downstream code (scripts, tests) that
- * compares them against plain number literals keeps working unchanged;
- * `price` (uint64) and `min`/`max` (uint128) stay `bigint` since those need
- * full precision and were already treated as `bigint` by callers.
+ * the two uint16 spread fields so scripts and tests can compare them against
+ * plain number literals (e.g. `0xffff`); `price` (uint64) and `min`/`max`
+ * (uint128) stay `bigint` for full precision.
  *
  * Inputs/outputs/env: every exported function takes a `Clients` (see
  * `../common/clients.ts`) plus the oracle address and function-specific
@@ -202,8 +202,7 @@ export async function readOracleData(provider: Provider, oracle: Address, feedId
   const d = await contract.getOracleData(feedId);
   return {
     price: d.price as bigint,
-    // uint16 on the wire: ethers decodes as bigint, narrow to number to match
-    // the <=48-bit behavior the rest of the package (and its tests) rely on.
+    // uint16 on the wire: ethers decodes as bigint; narrow to number (see header note).
     spread0: Number(d.spread0),
     spread1: Number(d.spread1),
     timestampMs: BigInt(d.timestampMs),

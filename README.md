@@ -9,7 +9,8 @@ A self-contained, copyable TypeScript skeleton for the push paths of the Metric 
 - **Chainlink lane** (`ChainlinkOracle`) — you are a _relayer_: forward Chainlink Data Streams
   DON-signed reports verbatim; the DON signature (checked via the VerifierProxy) is the anchor.
 
-Only runtime dependency: [ethers](https://docs.ethers.org). Node >= 22. Format references:
+Runtime dependencies: [ethers](https://docs.ethers.org) and [ws](https://github.com/websockets/ws)
+(the Lazer / Data Streams WebSocket client). Node >= 22. Format references:
 [`docs/oracle-packet-structure.md`](docs/oracle-packet-structure.md),
 [`docs/u64x32.md`](docs/u64x32.md), [`docs/codebook.md`](docs/codebook.md),
 [`docs/slot-structure.md`](docs/slot-structure.md). Production addresses: the canonical values in
@@ -20,11 +21,13 @@ Only runtime dependency: [ethers](https://docs.ethers.org). Node >= 22. Format r
 ```bash
 npm ci
 npm test        # unit vectors pinned against the oracle contracts' Solidity
-npm run demo    # anvil: deploys both oracles locally, runs every scenario, verifies readbacks
+npm run demo    # anvil: deploys the compressed + Pyth oracles locally, runs their scenarios
 ```
 
-The demo needs [Foundry](https://book.getfoundry.sh/)'s `anvil` (and `cast`). It is the rehearsal for
-everything below — if `npm run demo` passes, your toolchain and the encoding are correct.
+The demo needs [Foundry](https://book.getfoundry.sh/)'s `anvil` (and `cast`). It rehearses the
+compressed and Pyth lanes — if `npm run demo` passes, your toolchain and their encoding are correct.
+The Chainlink lane has no offline rehearsal (the demo does not deploy `ChainlinkOracle`): its pure
+helpers are unit-tested, and `npm run test:live` exercises it against the real Data Streams API.
 
 Nothing here depends on another repository at build, test or demo time. What the package needs
 from the oracle contracts is committed as verbatim copies pinned to one contracts commit
@@ -32,28 +35,34 @@ from the oracle contracts is committed as verbatim copies pinned to one contract
 spread codebook, the format specs under `docs/`, and the retired-address list the CI gate reads.
 Maintainers refresh them from a built contracts checkout with
 `CONTRACTS_DIR=<checkout> npm run sync:contracts` (`-- --check` reports drift and writes nothing),
-then re-run `npm test && npm run demo`.
+then re-run `npm test && npm run demo`. Because the copies are verbatim, paths mentioned inside
+`docs/*.md` and `ci/retired-addresses.json` (`contracts/…`, `scripts/generate-codebook.cjs`,
+`scripts/check-doc-addresses.mjs`, `test/oracles/…`) refer to the contracts repository; this
+repo's address gate is `ci/check-doc-addresses.mjs`.
 
 ## Layout
 
-| Path              | What it is                                                                     |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `src/compressed/` | encoding libs (u64x32, codebook, slot word, feedId) + oracle wrapper           |
-| `src/pyth/`       | Lazer payload/envelope codec + relay core + gated readback                     |
-| `src/chainlink/`  | Data Streams client (HMAC auth, REST/WS) + report decode + relay core          |
-| `src/common/`     | env/clients/revert-diagnostics plumbing                                        |
-| `scripts/0x-*.ts` | compressed lane: derive, delegate, push-once, run-pusher, guard, signed update |
-| `scripts/1x-*.ts` | pyth lane: push-once (file/HTTPS), WS relay loop                               |
-| `scripts/2x-*.ts` | chainlink lane: push-once (REST), WS relay loop                                |
-| `demo/`           | anvil demo + local deploy script; `demo/artifacts/` vendored oracle bytecode   |
-| `docs/`           | wire-format specs (slot word, u64x32, codebook), copied from the contracts     |
-| `skills/`         | agent skills: `setup-compressed-pusher`, `setup-pyth-relayer`                  |
-| `ci/`, `tools/`   | retired-address gate; `sync-contracts.mjs` refreshes the vendored copies       |
+| Path              | What it is                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `src/compressed/` | encoding libs (u64x32, codebook, slot word, feedId) + oracle wrapper                   |
+| `src/pyth/`       | Lazer payload/envelope codec + relay core + gated readback                             |
+| `src/chainlink/`  | Data Streams client (HMAC auth, REST/WS) + report decode + relay core                  |
+| `src/common/`     | env/clients/revert-diagnostics plumbing                                                |
+| `scripts/0x-*.ts` | compressed lane: derive, delegate, push-once, run-pusher, guard, signed update         |
+| `scripts/1x-*.ts` | pyth lane: push-once (file/HTTPS), WS relay loop                                       |
+| `scripts/2x-*.ts` | chainlink lane: push-once (REST), WS relay loop                                        |
+| `demo/`           | anvil demo + local deploy script; `demo/artifacts/` vendored oracle bytecode           |
+| `docs/`           | wire-format specs (packet, slot word, u64x32, codebook), verbatim from the contracts   |
+| `skills/`         | agent skills: `setup-compressed-pusher`, `setup-pyth-relayer` (no Chainlink skill yet) |
+| `ci/`, `tools/`   | retired-address gate; `sync-contracts.mjs` refreshes the vendored copies               |
 
 ## Compressed lane (publish your own prices)
 
 Copy `.env.example` to `.env` and set `RPC_URL`, `COMPRESSED_ORACLE_ADDRESS`,
-`PUSHER_PRIVATE_KEY`, `CREATOR_PRIVATE_KEY`, `SLOT_INDEX`. Then:
+`PUSHER_PRIVATE_KEY`, `CREATOR_PRIVATE_KEY`, `SLOT_INDEX`. If you delegate a separate pusher key
+(script 02), also set `CREATOR_ADDRESS` to the creator's address: scripts 03/04 push with the
+pusher key but must read back from the creator's namespace — without it they read the pusher's
+own namespace and report a readback mismatch. Then:
 
 ```bash
 npx tsx scripts/01-derive-feed-id.ts      # your feedIds (no registration step exists)
@@ -63,11 +72,15 @@ npx tsx scripts/05-set-price-guard.ts     # min/max guard (creator key)
 npx tsx scripts/04-run-pusher.ts          # production loop — replace PriceSource with your data
 ```
 
+Script 05 needs `GUARD_MIN` / `GUARD_MAX` (1e8-scaled prices; `POSITION_INDEX` picks the position).
+Script 04 also reads `PUSH_INTERVAL_MS`, `MAX_ITERATIONS` and `VERIFY_READBACK`.
+
 Four properties of the format you must internalize (script 03 demonstrates all of them):
 
 1. **The slot is overwritten whole** — all 4 positions are re-encoded every push; unused
    positions are `'empty'` (the `0xFF/0xFF` stall sentinel; they read back as price 0, spreads
-   65535, timestamp 0 — never-pushed, and every provider halts on them).
+   65535, timestamp 0, and every provider halts on them). That is the stalled state, distinct from
+   a never-pushed slot, which reads as all zeros.
 2. **Timestamps must strictly increase per slot** — an older word is _silently ignored_ (that is
    the replay protection). Run one pusher per slot; verify by readback when it matters.
 3. **Encoding quantizes** — U64x32 rounds prices down; the codebook rounds spreads UP to the
@@ -95,7 +108,8 @@ Two constraints:
 1. Subscriptions must request EXACTLY the oracle's property set — price, exponent, confidence,
    feedUpdateTimestamp — in the `evm` format; anything else reverts the whole push.
 2. The oracle pays the 1-wei verification fee from its own balance: check
-   `cast balance $PYTH_ORACLE_ADDRESS`, top up with a plain transfer when low.
+   `cast balance $PYTH_ORACLE_ADDRESS`, top up with a plain transfer when low (script 11 warns at
+   startup below `MIN_ORACLE_BALANCE_WEI`, default 1000).
 
 Readback: `getOracleData` is disabled on this oracle (`ReadDisabled`); the scripts read via an
 `eth_call` of `price(feedId, address(0))` with no from-account. `refTime` is in seconds.
@@ -104,7 +118,11 @@ Readback: `getOracleData` is disabled on this oracle (`ReadDisabled`); the scrip
 
 Needs Data Streams API credentials (your Streams "User ID" = API key, "Secret" = API secret). Set
 `CHAINLINK_ORACLE_ADDRESS`, `DATA_STREAMS_API_KEY`, `DATA_STREAMS_API_SECRET`,
-`DATA_STREAMS_REST_URL` / `DATA_STREAMS_WS_URL`, and a feed id. Then:
+`DATA_STREAMS_REST_URL` / `DATA_STREAMS_WS_URL`, and the feed ids: `CHAINLINK_FEED_ID` for script
+20 (a standard `0x0003…` feed — REST does not serve High Frequency Streams) and `CHAINLINK_FEED_IDS`
+for script 21 (comma list, standard or HFS). Optional: `DATA_STREAMS_WS_PATH` (default
+`/api/v1/ws`; HFS / HA accounts need `/api/v2/ws`) and `CL_VERIFIER_TAG` (hex byte: `50` = the
+default VerifierProxy v0.5.0 route, `51` = v0.5.1 `verifyView`). Then:
 
 ```bash
 npx tsx scripts/20-chainlink-push-once.ts   # fetch latest report (REST) -> relay -> gated read

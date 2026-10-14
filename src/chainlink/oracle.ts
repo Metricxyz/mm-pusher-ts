@@ -7,12 +7,15 @@
  * against a named function). The `bytes` argument is a ONE-BYTE version tag followed
  * by the DON `fullReport`: `taggedReport = <tag> || <fullReport>`. The tag selects
  * which Chainlink VerifierProxy version the oracle routes the payload to (v0.5.0 vs
- * v0.5.1); it is detected off-chain (per feed / per deployment) and prepended here.
+ * v0.5.1); the operator picks it per feed / per deployment (`CL_VERIFIER_TAG` in
+ * scripts 20/21) and it is prepended here.
  * The DON signature inside `fullReport` is the only trust anchor (the oracle verifies
  * it via the routed VerifierProxy), so ANYONE can relay a genuine report. value = 0 —
- * the on-chain verification fee is a `0` constant on this deployment.
+ * the oracle's `VERIFICATION_FEE` is the constant 0: the v0.5.0 route calls `verify`
+ * with `value: 0`, the v0.5.1 route uses the fee-free `verifyView`.
  *
- * Readback: like the other lanes, `ChainlinkOracle`'s public getters revert
+ * Readback: like `PythOracle` (and unlike the compressed oracle, whose getters are
+ * open), `ChainlinkOracle`'s public getters revert
  * `ReadDisabled()`; the supported off-chain read is a from-less `eth_call` of
  * `price(feedId, address(0))` — under eth_call defaults `tx.origin == address(0)`,
  * which skips the pool gating. `price()` is NON-view (it emits `PriceRead`), so
@@ -44,14 +47,14 @@ import type { Clients } from '../common/clients.js';
 import type { Address, Hex } from '../common/types.js';
 
 export const CHAINLINK_ORACLE_ABI = [
-  'function updateReport(bytes fullReport)',
+  'function updateReport(bytes taggedReport)',
   'function price(bytes32 feedId, address pool) returns (uint256 mid, uint256 spread, uint16 spread1, uint256 refTime)',
 ] as const;
 
 const oracleInterface = new Interface(CHAINLINK_ORACLE_ABI);
 const FEED_NOT_FOUND_SELECTOR = keccak256(toUtf8Bytes('FeedNotFound(bytes32)')).slice(0, 10);
 
-/** Default VerifierProxy version tag (v0.5.0 payable path). Mirrors ChainlinkOracle.TAG_V050. */
+/** Default VerifierProxy version tag (v0.5.0 `verify`, called with value 0). Mirrors ChainlinkOracle.TAG_V050. */
 export const TAG_V050 = 0x50;
 /** v0.5.1 gasless verifyView path. Mirrors ChainlinkOracle.TAG_V051. */
 export const TAG_V051 = 0x51;

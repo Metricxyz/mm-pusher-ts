@@ -23,7 +23,8 @@
  * can relay it. `decodeReport` peeks the same fields the contract decodes so a
  * caller can cross-check the on-chain read-back.
  *
- * No env vars are read here — callers pass a `StreamsConfig` built from env.
+ * Env: `streamReports` reads `DATA_STREAMS_WS_PATH` (WS handshake path, default
+ * `/api/v1/ws`); everything else comes from the caller's `StreamsConfig`.
  */
 import { createHash, createHmac } from 'node:crypto';
 import WebSocket from 'ws';
@@ -102,8 +103,8 @@ export async function listFeeds(cfg: StreamsConfig): Promise<Hex[]> {
 
 /**
  * WebSocket: subscribe to `feedIds` and invoke `onReport(fullReport)` per frame.
- * Returns a stop() that closes the socket. HA/v2 endpoints (`/api/v2/ws`) work the
- * same way — point `wsUrl` at them and adjust the path if your account requires v2.
+ * Returns a stop() that closes the socket. HA / High Frequency Streams accounts use
+ * `/api/v2/ws` — set `DATA_STREAMS_WS_PATH`; the auth flow is otherwise identical.
  */
 export function streamReports(
   cfg: StreamsConfig,

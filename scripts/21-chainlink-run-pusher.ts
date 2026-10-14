@@ -8,10 +8,12 @@
  * timestamps — WS only. The oracle stores the newest report per feed, so a sequential relay
  * that keeps only the latest queued report per feed is safe (skipped intermediates are
  * harmless). NOTE: verify the subscribe/frame shape against the current Data Streams docs
- * before production use; HA/v2 accounts use the `/api/v2/ws` endpoint.
+ * before production use; HFS / HA accounts use the `/api/v2/ws` endpoint (set
+ * DATA_STREAMS_WS_PATH).
  *
  * Env: CHAINLINK_ORACLE_ADDRESS, RPC_URL, PUSHER_PRIVATE_KEY, DATA_STREAMS_WS_URL,
- * DATA_STREAMS_API_KEY, DATA_STREAMS_API_SECRET, CHAINLINK_FEED_IDS, [MAX_ITERATIONS]
+ * DATA_STREAMS_API_KEY, DATA_STREAMS_API_SECRET, CHAINLINK_FEED_IDS,
+ * [DATA_STREAMS_WS_PATH, CL_VERIFIER_TAG, MAX_ITERATIONS]
  * Run: npx tsx scripts/21-chainlink-run-pusher.ts
  *
  * Place in the package: chainlink lane, the production-shaped counterpart to script 20's

@@ -5,11 +5,8 @@
  *
  * Purpose: build the two ethers v6 primitives (`JsonRpcProvider`, `Wallet`)
  * every read/write path in this package needs, from one `{ rpcUrl,
- * privateKey? }` options bag. ethers does not need a `Chain` descriptor the
- * way the previous client-library generation did — `Wallet` signs against
- * whatever `chainId` the provider reports, so there is no synthesized-chain
- * object or `chain` field to carry around (the `Clients` interface here has
- * no `chain` field, only the narrowed `chainId` number).
+ * privateKey? }` options bag. `Wallet` signs against whatever `chainId` the
+ * provider reports, so `Clients` carries only the narrowed `chainId` number.
  *
  * What happens inside `makeClients`: opens a `JsonRpcProvider` against
  * `opts.rpcUrl` with its low-level read-result cache DISABLED
@@ -29,10 +26,9 @@
  * two sequential `pushSlots`/relay calls from the SAME wallet can complete
  * an entire send-then-`wait()` round trip in well under 250ms, so the
  * second call's nonce lookup hits the FIRST call's now-stale cached nonce
- * and the transaction is rejected as `NONCE_EXPIRED`. This surfaced
- * concretely in `demo/assert-stale-ignored.ts` (two back-to-back pushes
- * from one pusher key) during the migration to ethers v6 — it did not
- * exist in the pre-migration client, which had no such cache. Disabling the
+ * and the transaction is rejected as `NONCE_EXPIRED` — exactly what
+ * `demo/assert-stale-ignored.ts` (two back-to-back pushes from one pusher
+ * key) hits with the cache left on. Disabling the
  * cache trades a small amount of RPC round-trip efficiency for always
  * reading current on-chain state, which matters far more for a
  * transaction-sequencing example than shaving a few requests.
@@ -44,8 +40,8 @@
  * narrowed `chainId`.
  *
  * Place in the package: every script under `scripts/`, every `demo/*.ts`
- * entry point, and both oracle wrappers (`src/compressed/oracle.ts`,
- * `src/pyth/oracle.ts`) consume `Clients` instead of building an ethers
+ * entry point, and all three oracle wrappers (`src/compressed/oracle.ts`,
+ * `src/pyth/oracle.ts`, `src/chainlink/oracle.ts`) consume `Clients` instead of building an ethers
  * provider/wallet themselves.
  */
 import { JsonRpcProvider, Wallet } from 'ethers';

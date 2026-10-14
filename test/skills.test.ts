@@ -3,8 +3,7 @@
  * Guards the repo's agent-facing `skills/` directory: asserts the expected
  * 2 skill folders exist and that every backtick-quoted repo-relative path
  * referenced in each SKILL.md's body actually exists on disk. This is a documentation-integrity
- * guard, not a wire-format test — it has no client-library dependency and
- * is unaffected by the ethers v6 migration.
+ * guard, not a wire-format test.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

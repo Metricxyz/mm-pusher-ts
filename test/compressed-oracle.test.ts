@@ -2,9 +2,10 @@
 /**
  * Pins `pusherConsentDigest`/`slotUpdateDigest` (src/compressed/oracle.ts)
  * against the Solidity computation of the same two digests (via OpenZeppelin's
- * `MessageHashUtils.toEthSignedMessageHash`) — frozen as the pins in `test/vectors.json`, generated from the oracle contracts'
- * Solidity at the commit in `demo/artifacts/SOURCE.json` (the constants are
- * arbitrary; never hand-edit the file).
+ * `MessageHashUtils.toEthSignedMessageHash`) — frozen as the pins in
+ * `test/vectors.json`, generated from the oracle contracts' Solidity at the
+ * commit in `demo/artifacts/SOURCE.json` (the constants are arbitrary; never
+ * hand-edit the file).
  * `npm run demo` re-proves both against the real contract bytecode (scripts 02, 06).
  *
  * WHAT this pins: that our TS `keccak256(abi.encode(...))` inner digest,

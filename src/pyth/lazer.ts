@@ -20,10 +20,9 @@
  * the latter walking the payload with a `DataView` since it is a
  * heterogeneous property list, not a fixed struct.
  *
- * ethers-specific note: `SigningKey.sign()` is synchronous and returns a
- * `Signature` with `.r`/`.s`/`.yParity` directly (no async signing helper
- * needed); `signEnvelope` stays `async`/`Promise`-typed only to keep its
- * call signature stable for existing callers.
+ * Note: `SigningKey.sign()` is synchronous and returns a `Signature` with
+ * `.r`/`.s`/`.yParity` directly; `signEnvelope` still returns a `Promise`,
+ * so callers `await` it.
  *
  * Inputs/outputs/env: `buildFeed(LazerFeed): Hex`, `buildPayload(tsUs,
  * channel, feeds): Hex`, `signEnvelope(payload, privateKey): Promise<Hex>`,
@@ -35,8 +34,8 @@
  * Place in the package: `DEMO_SIGNER_PRIVATE_KEY` here matches the trusted
  * signer `demo/deploy-demo.ts` registers on the local `PythLazer` proxy —
  * changing one without the other breaks `npm run demo`. Consumed by
- * `demo/build-demo-update.ts` (build+sign) and `src/pyth/oracle.ts` /
- * `scripts/10-11-*.ts` (parse, to recover the feed-id list from a payload).
+ * `demo/build-demo-update.ts` (build+sign) and scripts 10/11 (parse, to
+ * recover the feed-id list from a payload).
  */
 import { concat, getBytes, keccak256, dataSlice, toBeHex, toUtf8Bytes, SigningKey } from 'ethers';
 import type { Hex } from '../common/types.js';

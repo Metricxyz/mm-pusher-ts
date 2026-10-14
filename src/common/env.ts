@@ -16,9 +16,7 @@
  * header (e.g. `RPC_URL`, `PUSHER_PRIVATE_KEY`, `SLOT_INDEX`) and in
  * `.env.example`.
  *
- * Place in the package: pure Node/env plumbing with no client-library
- * dependency — unaffected by the ethers v6 migration (`src/common/clients.ts`
- * is the file that changed for that).
+ * Place in the package: pure Node/env plumbing with no ethers dependency.
  */
 export function requireEnv(name: string): string {
   const v = process.env[name];

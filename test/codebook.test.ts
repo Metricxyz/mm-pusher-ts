@@ -3,8 +3,7 @@
  * Pins `src/compressed/codebook.ts` with hand-derived boundary/rounding pins
  * (shape, decode, encode-rounds-up, the 0xFF sentinel is never returned by the
  * encoder) that mirror `Codebook256.sol`'s behavior. `codebook.json` itself is a
- * verbatim copy of the contracts' table, kept in sync by tools/sync-contracts.mjs. No client-library dependency — this file is
- * unaffected by the ethers v6 migration.
+ * verbatim copy of the contracts' table, kept in sync by tools/sync-contracts.mjs.
  */
 import { describe, expect, it } from 'vitest';
 import {

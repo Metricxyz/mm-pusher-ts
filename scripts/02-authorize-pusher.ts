@@ -7,13 +7,13 @@
  *
  * Purpose: wire up the "hot pusher key pushes on behalf of a cold creator
  * key" topology used by the rest of the compressed-lane demo (scripts 03/04
- * push AS the pusher, but the words land in the creator's namespace).
+ * push AS the pusher, but the words land in the creator's namespace — set
+ * `CREATOR_ADDRESS` so their readback looks there).
  *
  * What happens: builds a standalone, provider-less `Wallet` for the pusher
  * (it only needs to sign, never to send here) from `PUSHER_PRIVATE_KEY`;
- * that wallet signs the `pusherConsentDigest` (EIP-191 personal-sign, so the
- * signature only becomes valid once the on-chain `toEthSignedMessageHash`
- * wrapping is applied); the CREATOR-connected `Clients` then sends
+ * that wallet EIP-191 personal-signs the `pusherConsentDigest` (the contract
+ * recovers it via `toEthSignedMessageHash` + `ECDSA.recover`); the CREATOR-connected `Clients` then sends
  * `allowPushers` with that signature; finally reads `namespaceRemapping`
  * back to confirm the delegation took effect on-chain.
  *

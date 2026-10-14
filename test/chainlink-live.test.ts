@@ -24,7 +24,7 @@
  * PUSHER_PRIVATE_KEY). It broadcasts one real `updateReport` tx and prints its hash; on
  * the production Base deployment the Data Streams verify succeeds and the report is
  * stored (confirmed live — e.g. tx 0x188133aa…3aade). A fixed gasLimit is used so the tx
- * is broadcast even if a deployment's verify were to revert on a DON fee — you still see it.
+ * is broadcast even if the routed verify reverts — you still see it on-chain.
  */
 import { existsSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -143,10 +143,10 @@ describe.skipIf(!RUN)('chainlink live — deployed oracle + Data Streams', () =>
       const report = await fetchLatestReport(streams, feedId);
       const decoded = decodeReport(report.fullReport);
 
-      // Fixed gasLimit → ethers skips eth_estimateGas. Data Streams `verify` bills a DON fee in the
-      // oracle's feeToken; if the oracle can't cover it the CALL reverts, and an estimate would abort
-      // BEFORE any tx is sent. A fixed limit forces the tx onto the chain so you can see it (a revert
-      // is still a mined, visible tx — status 0).
+      // Fixed gasLimit → ethers skips eth_estimateGas. The oracle verifies with a zero fee
+      // (VERIFICATION_FEE = 0); if the routed proxy rejects that (e.g. it starts charging), the CALL
+      // reverts and an estimate would abort BEFORE any tx is sent. A fixed limit forces the tx onto
+      // the chain so you can see it (a revert is still a mined, visible tx — status 0).
       const tx = await clients.wallet!.sendTransaction({
         to: ORACLE,
         data: buildUpdateCalldata(report.fullReport),

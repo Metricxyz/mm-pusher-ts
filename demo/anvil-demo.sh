@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Full offline integration run for both pusher lanes: anvil -> deploy -> every
+# Full offline integration run for the compressed and Pyth lanes: anvil -> deploy -> every
 # compressed script (01..06, 04 bounded) + stale-ignore negative case -> pyth file-mode
 # relay (10). Script 11 (WS) is not runnable offline; it shares its relay core with 10.
 # Exits non-zero on ANY failure. This IS the CI integration test (npm run demo).
 #
 # Purpose: the single end-to-end rehearsal that proves the whole package
-# (both oracle lanes, all scripts, the ethers v6 client plumbing) works
+# (compressed + Pyth lanes, their scripts, the ethers client plumbing; the
+# Chainlink lane is not covered) works
 # against a REAL chain, not just against unit-level pinned vectors. `npm run
 # demo` is this file; a green run is the acceptance bar for any change here.
 #
@@ -26,8 +27,8 @@
 # LAZER_FEED_IDS) is derived/exported by this script itself for the child
 # `npx tsx` processes.
 #
-# Place in the package: `npm run demo` runs exactly this file; it is the
-# non-negotiable green-twice gate for any change in this repo.
+# Place in the package: `npm run demo` runs exactly this file; a green run is
+# required for any change in this repo.
 set -euo pipefail
 cd "$(dirname "$0")/.."             # package root
 

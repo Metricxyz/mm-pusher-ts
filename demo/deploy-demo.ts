@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Local demo deploy for BOTH pusher lanes (anvil). NOT a production script.
+ * Local demo deploy for the compressed and Pyth lanes (anvil). NOT a production
+ * script. The Chainlink lane has no offline deploy.
  *
  * Purpose: stand up one local instance of EACH oracle the TS package talks
  * to — CompressedOracleV1 and PythOracle behind a real PythLazer proxy

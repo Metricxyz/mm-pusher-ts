@@ -19,7 +19,7 @@
  * alert hook point (wire your own paging here).
  *
  * Env: RPC_URL, COMPRESSED_ORACLE_ADDRESS, PUSHER_PRIVATE_KEY, SLOT_INDEX,
- * [CREATOR_ADDRESS, PUSH_INTERVAL_MS, MAX_ITERATIONS, VERIFY_READBACK]
+ * [CREATOR_ADDRESS (set after delegation), PUSH_INTERVAL_MS, MAX_ITERATIONS, VERIFY_READBACK]
  * Run: npx tsx scripts/04-run-pusher.ts
  *
  * Place in the package: compressed lane, the production-shaped counterpart

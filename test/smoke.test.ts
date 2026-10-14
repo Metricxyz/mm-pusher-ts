@@ -4,7 +4,7 @@
  * bigint support before any real test file's failure could be confused with
  * a broken harness. Deliberately has zero dependency on this package's own
  * code or its client library — if this test fails, the problem is the test
- * runner/config, not the migration.
+ * runner/config, not the package.
  */
 import { describe, expect, it } from 'vitest';
 

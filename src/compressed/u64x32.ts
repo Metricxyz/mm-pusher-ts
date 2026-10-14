@@ -19,9 +19,8 @@
  * `decodeU64x32(number): bigint`, `quantizeU64x32(bigint): bigint`
  * (round-trip helper). No env vars, no I/O.
  *
- * Place in the package: this file has NO client/RPC/ABI dependency and is
- * untouched by the ethers v6 client-library migration (only its header doc
- * was expanded here); it is a leaf module consumed by `slot.ts` (one lane
+ * Place in the package: this file has NO client/RPC/ABI dependency; it is a
+ * leaf module consumed by `slot.ts` (one lane
  * field) and directly by scripts/tests that need to predict on-chain
  * quantization.
  */

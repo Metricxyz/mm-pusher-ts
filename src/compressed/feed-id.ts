@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Registrationless feedId codec — TS mirror of CompressedOracle.feedIdOf/_unpackFeedId.
+ * Registrationless feedId codec — TS mirror of CompressedOracleV1.feedIdOf/_unpackFeedId.
  * feedId = creator << 96 | chainid << 16 | slotIndex << 8 | positionIndex.
  * The feedId's `slotIndex`, the slot word's low byte `slotId` (see slot.ts) and the
  * env var SLOT_INDEX are the SAME number: the storage-slot coordinate inside the

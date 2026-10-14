@@ -4,8 +4,10 @@
  *
  * Purpose: turn an opaque revert (`0x1234abcd`) surfaced by a failed push or
  * simulate call into a human-readable hint, so operators of the pusher loops
- * (`scripts/04-run-pusher.ts`, `scripts/11-pyth-run-pusher.ts`) get something
- * actionable in their logs instead of a raw ethers error dump.
+ * (`scripts/04-run-pusher.ts`, `scripts/11-pyth-run-pusher.ts`,
+ * `scripts/21-chainlink-run-pusher.ts`) get something actionable in their
+ * logs instead of a raw ethers error dump. The table covers compressed- and
+ * Pyth-lane errors only; Chainlink-lane reverts fall back to `err.message`.
  *
  * What happens inside: builds a `selector -> hint` table once at module load
  * by keccak256-hashing each known Solidity custom-error signature (same
@@ -13,8 +15,7 @@
  * `describeRevert` then walks the error object handed to it looking for a
  * hex revert-data string it can match against that table.
  *
- * ethers v6's error shapes need their own walk (different from the previous
- * client library's): a `CallExceptionError` normally carries the revert data
+ * ethers v6 error shapes vary: a `CallExceptionError` normally carries the revert data
  * directly on `.data`, but some paths (raw JSON-RPC failures ethers could
  * not fully decode into a `CallExceptionError`, e.g. during gas estimation)
  * instead nest it under `.info.error.data`. Some wrapped errors expose the
@@ -27,9 +28,8 @@
  * for non-Error throws) when no known selector is found anywhere in the
  * chain.
  *
- * Place in the package: consumed by both production-skeleton loops
- * (`scripts/04-run-pusher.ts`, `scripts/11-pyth-run-pusher.ts`) to annotate
- * retry-loop failure logs.
+ * Place in the package: consumed by the three production-skeleton loops
+ * (scripts 04, 11, 21) to annotate retry-loop failure logs.
  */
 import { keccak256, toUtf8Bytes } from 'ethers';
 

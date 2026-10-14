@@ -8,8 +8,8 @@
  * two concepts, so a future client-library swap touches one type
  * definition instead of scattering `string` literals everywhere.
  *
- * What happens inside: nothing at runtime — this file is types only (it
- * compiles away completely; `tsc --noEmit` is the only thing that reads it).
+ * What happens inside: nothing at runtime — this file is types only and
+ * compiles away completely.
  *
  * Inputs/outputs/env: none (pure type declarations, no runtime values).
  *

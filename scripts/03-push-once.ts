@@ -4,7 +4,7 @@
  *
  * The slot word (32 bytes) packs FOUR positions at once and the slot is always
  * overwritten WHOLE, so unused positions are encoded as 'empty' (the 0xFF/0xFF
- * sentinel — they read back as never-pushed). The word carries its own timestamp;
+ * sentinel — they read back as stalled). The word carries its own timestamp;
  * strict per-slot monotonicity is the only replay protection: a word with an older
  * timestamp is SILENTLY ignored, which is why this script reads everything back.
  *
@@ -15,7 +15,8 @@
  * spread rounding) — this is the reference implementation every other
  * compressed-lane script builds on.
  *
- * Env: RPC_URL, COMPRESSED_ORACLE_ADDRESS, PUSHER_PRIVATE_KEY, SLOT_INDEX, [CREATOR_ADDRESS]
+ * Env: RPC_URL, COMPRESSED_ORACLE_ADDRESS, PUSHER_PRIVATE_KEY, SLOT_INDEX,
+ * [CREATOR_ADDRESS — required after delegation (script 02) so readback uses the creator's namespace]
  * Run: npx tsx scripts/03-push-once.ts
  *
  * Place in the package: compressed lane, step 2 — the one-shot counterpart
@@ -77,7 +78,7 @@ for (let pos = 0; pos < 4; pos++) {
   const data = await readOracleData(clients.provider, oracle, feedId);
   if (lane === 'empty') {
     // empty sentinel (0xFF/0xFF) reads as the stall marker: price 0 / spreads 0xFFFF
-    // (STALL_SPREAD) / timestamp 0 — every consumer rejects it as stalled/never-pushed.
+    // (STALL_SPREAD) / timestamp 0 — every consumer rejects it as stalled.
     if (
       data.price !== 0n ||
       data.timestampMs !== 0n ||

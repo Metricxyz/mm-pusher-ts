@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
- * THE byte-identity pin for the whole ethers v6 migration: builds the exact
- * feed set `LazerTestPayload.defaultUpdate(1769872629000000)` builds in
- * Solidity, signs it with the same demo signer key, and asserts the
- * resulting envelope is byte-for-byte identical to `vectors.lazerEnvelope`
- * (frozen pins in `test/vectors.json`, generated from the oracle contracts'
- * Solidity at the commit in `demo/artifacts/SOURCE.json` (the constants are
- * arbitrary; never hand-edit the file)). If this pin passes, `src/pyth/lazer.ts`'s ethers-based
- * `toBeHex`/`concat`/`SigningKey` encoding produces EXACTLY the same wire
- * bytes the previous client library's encoding did — proof the library swap
- * did not move a byte. The other two tests exercise parse/build and
+ * THE Lazer wire-format pin: builds the exact feed set
+ * `LazerTestPayload.defaultUpdate(1769872629000000)` builds in Solidity, signs
+ * it with the same demo signer key, and asserts the resulting envelope is
+ * byte-for-byte identical to `vectors.lazerEnvelope` — a frozen pin in
+ * `test/vectors.json`, generated from the oracle contracts' Solidity at the
+ * commit in `demo/artifacts/SOURCE.json` (the constants are arbitrary; never
+ * hand-edit the file). If this pin passes, `src/pyth/lazer.ts` produces
+ * EXACTLY the wire bytes the contracts' own test helper does. The other two tests exercise parse/build and
  * parseEnvelope round-trips against the package's own output (defense in
  * depth, not wire-format proof).
  */

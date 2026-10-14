@@ -14,6 +14,7 @@ Pyth Lazer and Chainlink Data Streams relay lanes. `README.md` is the canonical 
   deploys), `src/compressed/codebook.json`, `docs/*.md` (format specs) and
   `ci/retired-addresses.json`. Change them only with `tools/sync-contracts.mjs`, never by hand;
   `test/vectors.json` is frozen (generated from the contracts' Solidity, never hand-edited).
+  Paths mentioned inside the vendored docs refer to the contracts repository, not this one.
 - `skills/` — agent skills (`setup-compressed-pusher`, `setup-pyth-relayer`). Repo-relative paths
   inside a SKILL.md must be backtick-quoted — `test/skills.test.ts` checks they exist.
 
@@ -34,4 +35,5 @@ Pyth Lazer and Chainlink Data Streams relay lanes. `README.md` is the canonical 
 
 When asked to publish MM prices into the compressed oracle, follow
 `skills/setup-compressed-pusher/SKILL.md`. When asked to relay Pyth Lazer updates, follow
-`skills/setup-pyth-relayer/SKILL.md`.
+`skills/setup-pyth-relayer/SKILL.md`. There is no Chainlink skill yet: for Data Streams relaying
+follow the README's Chainlink section (scripts 20/21); that lane has no offline rehearsal.
