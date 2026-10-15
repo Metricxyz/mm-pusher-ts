@@ -1,0 +1,73 @@
+{
+  "repository": "Metricxyz/oracle-contracts",
+  "commit": "f34b704c8d67826af43862807e6bc063d066dee1",
+  "compiler": {
+    "solc": "0.8.33+commit.64118f21",
+    "evmVersion": "prague",
+    "viaIR": true,
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    }
+  },
+  "artifacts": {
+    "CompressedOracleV1": {
+      "sourceName": "contracts/oracles/compressed/CompressedOracle.sol",
+      "license": "BUSL-1.1",
+      "sourceLicenses": [
+        "BUSL-1.1",
+        "MIT"
+      ],
+      "licenseFiles": [
+        "demo/artifacts/licenses/openzeppelin-contracts-LICENSE",
+        "demo/artifacts/licenses/oracle-contracts-BUSL_LICENSE",
+        "demo/artifacts/licenses/oracle-contracts-MIT_LICENSE"
+      ]
+    },
+    "PythOracle": {
+      "sourceName": "contracts/oracles/providers/PythOracle.sol",
+      "license": "MIT",
+      "sourceLicenses": [
+        "BUSL-1.1",
+        "MIT",
+        "UNLICENSED"
+      ],
+      "licenseFiles": [
+        "demo/artifacts/licenses/openzeppelin-contracts-LICENSE",
+        "demo/artifacts/licenses/openzeppelin-contracts-upgradeable-LICENSE",
+        "demo/artifacts/licenses/oracle-contracts-BUSL_LICENSE",
+        "demo/artifacts/licenses/oracle-contracts-MIT_LICENSE",
+        "demo/artifacts/licenses/pyth-crosschain-LICENSE"
+      ]
+    },
+    "PythLazer": {
+      "sourceName": "lib/pyth-crosschain/lazer/contracts/evm/src/PythLazer.sol",
+      "license": "Apache-2.0",
+      "sourceSpdx": "UNLICENSED",
+      "sourceLicenses": [
+        "MIT",
+        "UNLICENSED"
+      ],
+      "licenseFiles": [
+        "demo/artifacts/licenses/openzeppelin-contracts-LICENSE",
+        "demo/artifacts/licenses/openzeppelin-contracts-upgradeable-LICENSE",
+        "demo/artifacts/licenses/pyth-crosschain-LICENSE"
+      ]
+    },
+    "TransparentUpgradeableProxy": {
+      "sourceName": "lib/openzeppelin-contracts/contracts/proxy/transparent/TransparentUpgradeableProxy.sol",
+      "license": "MIT",
+      "sourceLicenses": [
+        "MIT"
+      ],
+      "licenseFiles": [
+        "demo/artifacts/licenses/openzeppelin-contracts-LICENSE"
+      ]
+    }
+  },
+  "deployments": {
+    "CompressedOracleV1": "0xE844701934D9C6085B292e428F41b911cC0b3872",
+    "PythOracle": "0x30a88bf894D1b806125a23ebf23D715496fD7102",
+    "ChainlinkOracle": "0x810A649974f21bB6D3b2E781597EdBDAabe82228"
+  }
+}
